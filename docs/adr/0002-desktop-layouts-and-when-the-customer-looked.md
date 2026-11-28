@@ -44,6 +44,11 @@ What was built (branch `v0.3`):
 - **Black parts are shaded**: the view draws a filament at least at 16 % lightness (30 % on a dark page); swatches keep the real colour.
 - **A 3MF without a picture** gets one drawn in the browser by the upload form (MCP and REST still need a PNG for such a file).
   Pictures sit on a light backdrop in both themes.
+- **A view cube instead of 3D / Oben / Vorne / Seite**: a cube in the view's corner turns with the camera; clicking a side, an edge or a
+  corner looks from there (26 directions, Unten and Hinten included). The six sides' middles are buttons, so the keyboard reaches them;
+  a caption under the cube names the focused side, since a side turned away can't show its focus. Einpassen goes back to the opening
+  direction. **Perspective or orthographic** is a switch over the view; orthographic keeps the model's size on screen and zooms instead
+  of moving closer.
 - New lucide icons in `components/icons.tsx` (copy, open link, chat, mail, edit, renew, search, upload, remove, feedback, revoke).
 
 ### Consequences

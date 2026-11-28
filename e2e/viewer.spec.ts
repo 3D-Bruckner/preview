@@ -30,7 +30,7 @@ test("around the model and its shadow the view is only the background: no edge o
   await expect(view).toHaveAttribute("data-rotating", "false", { timeout: 6_000 });
   // A plain white stage instead of the grid, so anything the view draws there shows.
   await view.evaluate((el) => Object.assign(el.parentElement!.style, { background: "#fff" }));
-  const png = (await view.screenshot()).toString("base64");
+  const png = (await view.screenshot({ style: "[data-view-tools] { visibility: hidden }" })).toString("base64");
   const marked = await page.evaluate(async (b64) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;

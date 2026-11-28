@@ -55,15 +55,25 @@ test("lists the parts with their filament; several parts are shown alone togethe
   await expect.poll(() => measured(page)).toEqual(["322 mm", "20 mm", "20 mm"]);
 });
 
-test("the view's tools: four directions, the grid and fit", async ({ page }) => {
+test("the view's tools: the view cube, perspective or orthographic, the grid and fit", async ({ page }) => {
   await open(page, "plates.3mf", "Spulenhalter");
-  const views = page.getByRole("group", { name: "Ansicht" });
-  await expect(views.getByRole("button", { name: "3D" })).toHaveAttribute("aria-pressed", "true");
-  await views.getByRole("button", { name: "Oben" }).click();
-  await expect(views.getByRole("button", { name: "Oben" })).toHaveAttribute("aria-pressed", "true");
-  await expect(views.getByRole("button", { name: "3D" })).toHaveAttribute("aria-pressed", "false");
+  const view = page.getByRole("img", { name: "3D-Ansicht von Spulenhalter" });
+  const cube = page.getByRole("group", { name: "Ansicht" });
+  const opened = await look(page, view);
+  // A side's middle looks straight at it; the cube turns with the camera, so the side clicked faces the viewer.
+  await cube.getByRole("button", { name: "Oben" }).click();
+  await expect.poll(async () => apart(await look(page, view), opened), MOVING).toBeGreaterThan(0.05);
+  const top = cube.locator('[data-face="top"]');
+  await expect.poll(() => top.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(60);
+  const fromAbove = await look(page, view);
+
+  const projection = page.getByRole("group", { name: "Projektion" });
+  await expect(projection.getByRole("button", { name: "Perspektive" })).toHaveAttribute("aria-pressed", "true");
+  await projection.getByRole("button", { name: "Orthografisch" }).click();
+  await expect(projection.getByRole("button", { name: "Orthografisch" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => apart(await look(page, view), fromAbove), MOVING).toBeGreaterThan(0.01);
   await page.getByRole("button", { name: "Einpassen" }).click();
-  await expect(views.getByRole("button", { name: "3D" })).toHaveAttribute("aria-pressed", "true");
+  await expect(projection.getByRole("button", { name: "Orthografisch" })).toHaveAttribute("aria-pressed", "true");
 
   const grid = page.getByRole("button", { name: "Raster" });
   const stage = page.locator("[data-stage]");

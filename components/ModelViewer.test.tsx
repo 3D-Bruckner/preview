@@ -20,6 +20,8 @@ describe("ModelViewer", () => {
     expect(de).toMatch(/<button[^>]*aria-label="Einpassen"[^>]*disabled=""|<button[^>]*disabled=""[^>]*aria-label="Einpassen"/);
     expect(de).toMatch(/role="group" aria-label="Ansicht"/);
     expect(de).toMatch(/<button[^>]*disabled=""[^>]*>Oben<\/button>/);
+    expect(de).toMatch(/role="group" aria-label="Projektion"/);
+    expect(de).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Perspektive<\/button>/);
     expect(de).toMatch(/aria-label="Raster"/);
     // Full screen is offered only once the page runs and knows the browser allows it.
     expect(de).not.toContain("Vollbild");

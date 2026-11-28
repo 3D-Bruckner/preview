@@ -180,9 +180,9 @@ const PLATES: Facts = {
   ],
 };
 
-function openPlates(opts: { animate?: boolean; autoRotate?: boolean } = {}) {
+function openPlates(opts: { animate?: boolean; autoRotate?: boolean; onOrient?: (t: string) => void } = {}) {
   fake.build = plates;
-  const on = { ...callbacks(), onSize: vi.fn() };
+  const on = { ...callbacks(), onSize: vi.fn(), onOrient: opts.onOrient };
   const view = openView(mount(), new ArrayBuffer(0), PLATES, {
     autoRotate: opts.autoRotate ?? false,
     animate: opts.animate ?? false,
@@ -262,11 +262,30 @@ describe("the view's parts and camera", () => {
 
   it("looks from above on top, and stops the turntable", () => {
     const { view, on } = openPlates({ autoRotate: true });
-    view.setCamera("top");
+    view.setCamera([0, 1, 1e-4]);
     const camera = fake.controls.object;
     const d = camera.position.clone().sub(fake.controls.target);
     expect(d.y / d.length()).toBeGreaterThan(0.999);
     expect(on.onRotating).toHaveBeenLastCalledWith(false);
+  });
+
+  it("switches to an orthographic camera keeping the view's size, and back, and tells the view cube where it looks", () => {
+    const onOrient = vi.fn();
+    const { view } = openPlates({ onOrient });
+    fake.renderer.loop!(0);
+    expect(onOrient).toHaveBeenCalledWith(expect.stringMatching(/^matrix3d\(/));
+    const before = fake.controls.object.position.clone();
+    view.setOrthographic(true);
+    const ortho = fake.controls.object as import("three").OrthographicCamera;
+    expect(ortho.isOrthographicCamera).toBe(true);
+    expect(ortho.position.distanceTo(before)).toBe(0);
+    const d = ortho.position.distanceTo(fake.controls.target);
+    near(ortho.top, d * Math.tan((30 * Math.PI) / 360));
+    // Zoomed in twice as far, the perspective camera comes half as close.
+    ortho.zoom = 2;
+    view.setOrthographic(false);
+    expect((fake.controls.object as import("three").PerspectiveCamera).isPerspectiveCamera).toBe(true);
+    near(fake.controls.object.position.distanceTo(fake.controls.target), d / 2);
   });
 
   it("recolours a part in a picked filament, every placement, and null puts the file's colour back", () => {
