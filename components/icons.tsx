@@ -23,7 +23,7 @@ export {
   Focus as FocusIcon,
   Grid3x3 as GridIcon,
   Maximize as FullscreenIcon,
-  House as FitIcon,
+  RotateCcw as FitIcon,
   KeyRound as TokenIcon,
   LogOut as SignOutIcon,
   Moon as DarkIcon,
