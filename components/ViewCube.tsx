@@ -57,14 +57,12 @@ export function ViewCube({ cubeRef, disabled, onPick }: { cubeRef: Ref<HTMLDivEl
                     {t.faces[face.name]}
                   </button>
                 ) : (
-                  <button
+                  // For the pointer only, so not a control: the keyboard turns the view with the arrow keys, a screen reader has the sides.
+                  <span
                     key={`${col},${row}`}
-                    type="button"
-                    tabIndex={-1}
                     aria-hidden="true"
-                    disabled={disabled}
-                    onClick={pick}
-                    className="hover:bg-accent/30"
+                    onClick={disabled ? undefined : pick}
+                    className={disabled ? "" : "cursor-pointer hover:bg-accent/30"}
                   />
                 );
               })}
