@@ -39,6 +39,11 @@ What was built (branch `v0.3`):
   selection. The eye (hide a part) was dropped: showing some parts covers it, and two ways to reduce the view confused.
 - **The language switch shows flags** (`components/flags.tsx`), each button named by its language in its own words; a language without
   a flag shows its code.
+- **The Druck card follows the picked colours**: a slot's grams are shared among its parts by the volume the view measures, a picked
+  part's share goes to its filament, the card says "mit deinen Farben" and that the split is an estimate; time and weight stay.
+- **Black parts are shaded**: the view draws a filament at least at 16 % lightness (30 % on a dark page); swatches keep the real colour.
+- **A 3MF without a picture** gets one drawn in the browser by the upload form (MCP and REST still need a PNG for such a file).
+  Pictures sit on a light backdrop in both themes.
 - New lucide icons in `components/icons.tsx` (copy, open link, chat, mail, edit, renew, search, upload, remove, feedback, revoke).
 
 ### Consequences
@@ -51,4 +56,6 @@ What was built (branch `v0.3`):
 
 ### Not done here
 
-The multi-plate slicing gap, all-black parts drawn without shading, and the tile previews (the handoff's "Found") are their own change.
+Bambu projects laid out for a larger printer (SpoolBuddy: five H2C plates) were refused by the slicing service; that is fixed there
+(3D-Bruckner/slicing#2: fitted to the A1 and arranged), not here. The view still shows such a project's plates side by side, so its
+"ganzes Modell" Maße span the plates (992 × 642 mm for SpoolBuddy).

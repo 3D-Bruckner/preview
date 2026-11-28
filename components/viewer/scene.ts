@@ -27,7 +27,7 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
 import type { Facts } from "@/backend/client";
-import { forView } from "./colours";
+import { forView, MIN_LIGHTNESS } from "./colours";
 import { tagParts, type PartMesh } from "./parts";
 
 /** The four directions the toolbar offers; iso is the one the view opens with. */
@@ -148,6 +148,8 @@ export interface ViewOptions {
   accent?: string;
   /** What is shown changed size (at the start, and after focus and setHidden). */
   onSize?: (size: Size) => void;
+  /** The least lightness to draw a filament at (forView); more on a dark page. Default MIN_LIGHTNESS. */
+  minLightness?: number;
   /** Each part's volume (by its key, in the file's units cubed: only the ratios count), once, after the model is read: the Druck card shares a slot's grams by it. */
   onVolumes?: (volumes: ReadonlyMap<string, number>) => void;
   /** The visitor turned or zoomed the view themselves (the toolbar's direction no longer holds). */
@@ -262,6 +264,11 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
 
   const meshes: Mesh[] = [];
   model.traverse((o) => void (o instanceof Mesh && meshes.push(o)));
+  const min = options.minLightness ?? MIN_LIGHTNESS;
+  // parts.ts lifted the colours to MIN_LIGHTNESS; a dark page asks for more.
+  if (min > MIN_LIGHTNESS)
+    for (const m of meshes)
+      for (const mat of [m.material].flat() as MeshStandardMaterial[]) if (!mat.map && !mat.vertexColors) mat.color.copy(forView(mat.color, min));
   if (options.onVolumes) {
     const volumes = new Map<string, number>();
     for (const m of meshes) if (m.name) volumes.set(m.name, (volumes.get(m.name) ?? 0) + volumeOf(m));
@@ -392,7 +399,7 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
             mat.map = own.map;
             mat.vertexColors = own.vertexColors;
           } else {
-            mat.color.copy(forView(hex));
+            mat.color.copy(forView(hex, min));
             mat.map = null;
             mat.vertexColors = false;
           }

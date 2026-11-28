@@ -98,7 +98,7 @@ export default async function ModelAdminPage({ params, searchParams }: PageProps
                         src={`/api/versions/${v.id}/preview`}
                         alt={t.versionPreview(v.number)}
                         loading="lazy"
-                        className="aspect-square w-full max-w-[160px] rounded-md border border-border bg-surface object-contain sm:w-[120px]"
+                        className="aspect-square w-full max-w-[160px] rounded-md border border-border bg-picture object-contain sm:w-[120px]"
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

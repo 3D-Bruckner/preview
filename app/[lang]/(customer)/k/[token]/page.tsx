@@ -65,7 +65,7 @@ export default async function CustomerPage({ params }: PageProps<"/[lang]/k/[tok
                   className="block h-full overflow-hidden rounded-md border border-border bg-paper hover:border-line"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- the customer's own file route, private */}
-                  <img src={m.latest.previewUrl} alt="" loading="lazy" className="aspect-[4/3] w-full border-b border-border bg-surface object-contain" />
+                  <img src={m.latest.previewUrl} alt="" loading="lazy" className="aspect-[4/3] w-full border-b border-border bg-picture object-contain" />
                   <span className="block px-4 pt-3.5 pb-4">
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="text-[1.0625rem] font-semibold tracking-tight">{m.title}</span>

@@ -100,6 +100,7 @@ function Viewer({
           autoRotate: !motion.matches,
           animate: !motion.matches,
           accent: getComputedStyle(el).getPropertyValue("--accent").trim() || undefined,
+          minLightness: Number(getComputedStyle(el).getPropertyValue("--view-min-lightness")) || undefined,
           onFirstFrame: () => setState("ready"),
           onRotating: setRotating,
           onError: () => setState("error"),
