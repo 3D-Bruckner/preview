@@ -37,6 +37,19 @@ const NO_COLOURS: ReadonlyMap<string, string> = new Map();
 function paint(view: View, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>) {
   for (const key of new Set([...before.keys(), ...after.keys()])) if (before.get(key) !== after.get(key)) view.setColour(key, after.get(key) ?? null);
 }
+/**
+ * A CSS colour as #rrggbb, which three can read: the dark theme's accent is a color-mix(), which three can't. A 1 × 1 canvas paints it
+ * and reads the pixel back. Undefined for an empty value or where there is no canvas.
+ */
+function resolveColour(css: string): string | undefined {
+  if (!css) return undefined;
+  const g = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (!g) return undefined;
+  g.fillStyle = css;
+  g.fillRect(0, 0, 1, 1);
+  const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
+  return `#${[r!, gr!, b!].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
 const tool =
   "inline-flex h-[30px] items-center justify-center rounded-[4px] text-sm hover:bg-surface aria-pressed:bg-surface aria-pressed:shadow-[inset_0_0_0_1px_var(--border)]";
 const bar = "pointer-events-auto inline-flex gap-0.5 rounded-md border border-border bg-paper p-[3px]";
@@ -100,7 +113,7 @@ function Viewer({
         opened = openView(el, data, facts, {
           autoRotate: !motion.matches,
           animate: !motion.matches,
-          accent: getComputedStyle(el).getPropertyValue("--accent").trim() || undefined,
+          accent: resolveColour(getComputedStyle(el).getPropertyValue("--accent").trim()),
           minLightness: Number(getComputedStyle(el).getPropertyValue("--view-min-lightness")) || undefined,
           onFirstFrame: () => setState("ready"),
           onRotating: setRotating,
