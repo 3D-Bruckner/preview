@@ -50,6 +50,14 @@ function resolveColour(css: string): string | undefined {
   const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
   return `#${[r!, gr!, b!].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
+/** What the view takes from the page's theme: the accent for a highlight and the least lightness for a filament. */
+function lookOf(el: HTMLElement): { accent?: string; minLightness?: number } {
+  const style = getComputedStyle(el);
+  return {
+    accent: resolveColour(style.getPropertyValue("--accent").trim()),
+    minLightness: Number(style.getPropertyValue("--view-min-lightness")) || undefined,
+  };
+}
 const tool =
   "inline-flex h-[30px] items-center justify-center rounded-[4px] text-sm hover:bg-surface aria-pressed:bg-surface aria-pressed:shadow-[inset_0_0_0_1px_var(--border)]";
 const bar = "pointer-events-auto inline-flex gap-0.5 rounded-md border border-border bg-paper p-[3px]";
@@ -113,8 +121,7 @@ function Viewer({
         opened = openView(el, data, facts, {
           autoRotate: !motion.matches,
           animate: !motion.matches,
-          accent: resolveColour(getComputedStyle(el).getPropertyValue("--accent").trim()),
-          minLightness: Number(getComputedStyle(el).getPropertyValue("--view-min-lightness")) || undefined,
+          ...lookOf(el),
           onFirstFrame: () => setState("ready"),
           onRotating: setRotating,
           onError: () => setState("error"),
@@ -137,9 +144,17 @@ function Viewer({
     })();
     const onMotion = () => opened?.setAutoRotate(!motion.matches);
     motion.addEventListener("change", onMotion);
+    // A theme switch sets data-theme on the page; "system" follows the device's scheme. Either way the view takes the new look.
+    const onTheme = () => opened?.setLook(lookOf(el));
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    scheme.addEventListener("change", onTheme);
+    const themes = new MutationObserver(onTheme);
+    themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
     return () => {
       abort.abort();
       motion.removeEventListener("change", onMotion);
+      scheme.removeEventListener("change", onTheme);
+      themes.disconnect();
       opened?.dispose();
       view.current = null;
     };
