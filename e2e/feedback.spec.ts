@@ -55,6 +55,23 @@ test("without filaments there are no pickers; a comment alone is sent and shown 
   await expect(card.getByLabel("Kommentar")).toHaveValue("");
 });
 
+test("Druck follows the picked colours: the part's share of its filament's grams goes to the picked one, time and weight stay", async ({ page }) => {
+  filament("Signalrot", "PLA", "#d62828");
+  await spulenhalter(page);
+  const print = page.getByRole("region", { name: /Druck/ });
+  await expect(print).toContainText("ganzes Modell");
+  await expect(print.getByRole("listitem")).toHaveCount(2);
+  await page.getByLabel("Farbe für Halter").selectOption({ label: "Signalrot (PLA)" });
+  await expect(print).toContainText("mit deinen Farben");
+  // Halter shares its slot's 23,8 g with Spule 2, by volume: its share moves to Signalrot, the rest stays.
+  await expect(print.getByRole("listitem").filter({ hasText: "Signalrot" })).toContainText("21,1 g");
+  await expect(print.getByRole("listitem").filter({ hasText: "#00ae42" })).toContainText("2,6 g");
+  await expect(print).toContainText("29,8 g");
+  await page.getByLabel("Farbe für Halter").selectOption({ index: 0 });
+  await expect(print).toContainText("ganzes Modell");
+  await expect(print.getByRole("listitem").filter({ hasText: "#00ae42" })).toContainText("23,8 g");
+});
+
 test("picking a filament recolours the part, lists the wish, and sends it", async ({ page }) => {
   filament("Signalrot", "PLA", "#d62828");
   filament("Nicht da", "PLA", "#0000ff", false);

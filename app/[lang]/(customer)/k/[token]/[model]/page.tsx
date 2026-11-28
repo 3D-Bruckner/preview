@@ -9,7 +9,6 @@ import { formatDay } from "@/components/format";
 import { CrumbIcon, OpenIcon } from "@/components/icons";
 import { Card } from "@/components/Card";
 import { ModelReview } from "@/components/ModelReview";
-import { PrintFigures } from "@/components/PrintFigures";
 import { Feedback } from "./Feedback";
 import { ui } from "@/components/ui";
 
@@ -99,7 +98,8 @@ export default async function CustomerModelPage({ params, searchParams }: Props)
         src={shown.threemfUrl}
         label={t.viewer(view.model.title)}
         facts={shown.facts}
-        print={<PrintFigures lang={lang} figures={shown.figures} pending={shown.printPending} />}
+        figures={shown.figures}
+        printPending={shown.printPending}
         filaments={view.filaments}
         below={
           shown.drawings.length > 0 && (

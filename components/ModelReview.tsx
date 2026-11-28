@@ -1,10 +1,11 @@
 "use client";
 import { useMemo, useState, type ReactNode } from "react";
-import type { CustomerFilament, Facts } from "@/backend/client";
+import type { CustomerFilament, Facts, NamedFigures } from "@/backend/client";
 import { useCopy } from "@/components/CopyProvider";
 import { Dimensions } from "@/components/Dimensions";
 import { ModelViewer } from "@/components/ModelViewer";
 import { PartsList, usePartLabels } from "@/components/PartsList";
+import { PrintFigures } from "@/components/PrintFigures";
 import type { Size } from "@/components/viewer/scene";
 import { WishesProvider } from "@/components/Wishes";
 
@@ -20,7 +21,8 @@ export function ModelReview({
   src,
   label,
   facts,
-  print,
+  figures = null,
+  printPending = false,
   below,
   filaments = [],
   children,
@@ -28,8 +30,9 @@ export function ModelReview({
   src: string;
   label: string;
   facts: Facts;
-  /** The Druck card (PrintFigures), beside Maße. */
-  print?: ReactNode;
+  /** The Druck card's figures (beside Maße), and whether the slicer is still working them out. */
+  figures?: NamedFigures | null;
+  printPending?: boolean;
   /** Under Maße and Druck: the drawings. */
   below?: ReactNode;
   /** The operator's filaments on offer: a picker per part when there are any. */
@@ -41,6 +44,7 @@ export function ModelReview({
   const [hovered, setHovered] = useState<string | null>(null);
   const [size, setSize] = useState<Size | null>(null);
   const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
+  const [volumes, setVolumes] = useState<ReadonlyMap<string, number> | null>(null);
   const labels = usePartLabels(facts);
   const colours = useMemo(() => {
     const byId = new Map(filaments.map((f) => [f.id, f.color]));
@@ -78,12 +82,13 @@ export function ModelReview({
             colours={colours}
             size={size}
             onSize={setSize}
+            onVolumes={setVolumes}
             focusLabel={scope}
             onWhole={() => setFocused(NONE)}
           />
           <div className="grid items-start gap-4 sm:grid-cols-2">
             <Dimensions size={size} scope={scope} />
-            {print}
+            <PrintFigures figures={figures} pending={printPending} facts={facts} volumes={volumes} />
           </div>
         </div>
         <aside className="grid min-w-0 grid-cols-1 gap-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">

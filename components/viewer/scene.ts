@@ -27,6 +27,7 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
 import type { Facts } from "@/backend/client";
+import { forView } from "./colours";
 import { tagParts, type PartMesh } from "./parts";
 
 /** The four directions the toolbar offers; iso is the one the view opens with. */
@@ -147,6 +148,8 @@ export interface ViewOptions {
   accent?: string;
   /** What is shown changed size (at the start, and after focus and setHidden). */
   onSize?: (size: Size) => void;
+  /** Each part's volume (by its key, in the file's units cubed: only the ratios count), once, after the model is read: the Druck card shares a slot's grams by it. */
+  onVolumes?: (volumes: ReadonlyMap<string, number>) => void;
   /** The visitor turned or zoomed the view themselves (the toolbar's direction no longer holds). */
   onUserMove?: () => void;
 }
@@ -259,6 +262,11 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
 
   const meshes: Mesh[] = [];
   model.traverse((o) => void (o instanceof Mesh && meshes.push(o)));
+  if (options.onVolumes) {
+    const volumes = new Map<string, number>();
+    for (const m of meshes) if (m.name) volumes.set(m.name, (volumes.get(m.name) ?? 0) + volumeOf(m));
+    options.onVolumes(volumes);
+  }
   const keyed = (keys: ReadonlySet<string>) => parts.filter((p) => keys.has(p.key)).map((p) => p.mesh);
   let focused: ReadonlySet<string> | null = null;
   let hidden: ReadonlySet<string> = new Set();
@@ -384,7 +392,7 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
             mat.map = own.map;
             mat.vertexColors = own.vertexColors;
           } else {
-            mat.color.set(hex);
+            mat.color.copy(forView(hex));
             mat.map = null;
             mat.vertexColors = false;
           }
@@ -441,4 +449,60 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
       canvas.remove();
     },
   };
+}
+
+const a = new Vector3();
+const b = new Vector3();
+const c = new Vector3();
+/** A closed mesh's volume in the file's units cubed, in world space (its scale and its parents' count): the sum of the signed tetrahedra
+ * from the origin to each triangle. An open or inside-out mesh gives a rough figure, which is all a share of grams needs. */
+export function volumeOf(mesh: Mesh): number {
+  const pos = mesh.geometry.getAttribute("position");
+  if (!pos) return 0;
+  const index = mesh.geometry.getIndex();
+  const n = index ? index.count : pos.count;
+  const at = (i: number) => (index ? index.getX(i) : i);
+  let sum = 0;
+  for (let i = 0; i + 2 < n; i += 3) {
+    a.fromBufferAttribute(pos, at(i)).applyMatrix4(mesh.matrixWorld);
+    b.fromBufferAttribute(pos, at(i + 1)).applyMatrix4(mesh.matrixWorld);
+    c.fromBufferAttribute(pos, at(i + 2)).applyMatrix4(mesh.matrixWorld);
+    sum += a.dot(b.cross(c));
+  }
+  return Math.abs(sum / 6);
+}
+
+/**
+ * A picture of the whole model as the view first shows it (from the front, a little from the right and above), as a PNG with a clear
+ * background: the upload form's preview for a 3MF that brings no picture of its own. Drawn off screen at `width` × `height`.
+ */
+export function pictureOf(data: ArrayBuffer, facts: Facts, width = 960, height = 720): Promise<Blob> {
+  const mount = document.createElement("div");
+  Object.assign(mount.style, { position: "fixed", left: "-10000px", top: "0", width: `${width}px`, height: `${height}px` });
+  document.body.appendChild(mount);
+  return new Promise<Blob>((resolve, reject) => {
+    let view: View | undefined;
+    const done = (fn: () => void) => {
+      queueMicrotask(() => {
+        view?.dispose();
+        mount.remove();
+      });
+      fn();
+    };
+    try {
+      view = openView(mount, data, facts, {
+        autoRotate: false,
+        animate: false,
+        onRotating: () => {},
+        onError: (e) => done(() => reject(e instanceof Error ? e : new Error(String(e)))),
+        // Read in the frame it was drawn in: the drawing buffer is cleared once the browser has shown it.
+        onFirstFrame: () => {
+          const canvas = mount.querySelector("canvas")!;
+          canvas.toBlob((blob) => done(() => (blob ? resolve(blob) : reject(new Error("no picture")))), "image/png");
+        },
+      });
+    } catch (e) {
+      done(() => reject(e instanceof Error ? e : new Error(String(e))));
+    }
+  });
 }

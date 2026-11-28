@@ -53,9 +53,42 @@ export function uploadBody(form: HTMLFormElement): FormData {
   return out;
 }
 
+/** The pictures a slicer puts in a 3MF, as the server looks for them (backend/threemf/thumbnail.ts). */
+const OWN_PICTURES = ["Metadata/plate_1.png", "Metadata/thumbnail.png"];
+
+/**
+ * Adds a preview drawn in the browser when the upload brings none and its 3MF has no picture of its own, so such a 3MF is not refused
+ * for the want of one. Anything that goes wrong leaves the body as it was (the server then says what is missing).
+ */
+export async function withPicture(body: FormData): Promise<FormData> {
+  const model = body.get("model");
+  if (body.has("preview") || !(model instanceof File)) return body;
+  try {
+    const data = await model.arrayBuffer();
+    const { unzipSync } = await import("fflate");
+    let own = false;
+    // Names only: the filter sees every entry and unpacks none.
+    unzipSync(new Uint8Array(data), {
+      filter: (f) => {
+        if (OWN_PICTURES.includes(f.name)) own = true;
+        return false;
+      },
+    });
+    if (own) return body;
+    const { pictureOf } = await import("@/components/viewer/scene");
+    const { emptyFacts } = await import("@/backend/client");
+    const png = await pictureOf(data, emptyFacts());
+    body.set("preview", new File([png], "preview.png", { type: "image/png" }));
+  } catch {
+    // The server's refusal says it in words.
+  }
+  return body;
+}
+
 /** Posts a version; the new version's number, or the refusal's words. */
 export async function postVersion(modelId: string, body: FormData, failed: string): Promise<{ ok: true; number: number } | { ok: false; error: string }> {
   try {
+    await withPicture(body);
     const r = await fetch(`/api/models/${modelId}/versions`, { method: "POST", body });
     const json = (await r.json().catch(() => ({}))) as { error?: string; number?: number };
     return r.ok && typeof json.number === "number" ? { ok: true, number: json.number } : { ok: false, error: json.error ?? failed };

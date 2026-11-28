@@ -82,10 +82,17 @@ test("create a customer, copy its link, add a model with its first 3MF, upload a
   await expect(versions).toHaveCount(2);
   await expect(versions.first()).toContainText("2 cm breiter");
 
-  // A refused upload says why, in words: a 3MF without a picture of its own needs one.
+  // A 3MF without a picture of its own and no PNG: the browser draws one from the 3D view.
   await page.getByLabel("3MF-Datei").setInputFiles(FIXTURE("ramp.3mf").path);
   await page.getByRole("button", { name: "Hochladen" }).click();
-  await expect(page.locator("main").getByRole("alert")).toContainText("kein eigenes Bild");
+  await expect(page.getByRole("status").filter({ hasText: "Version 3 hochgeladen" })).toBeVisible();
+  const drawn = versions.first().getByRole("img", { name: "Bild von Version 3" });
+  await expect.poll(() => drawn.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(960);
+
+  // A refused upload says why, in words.
+  await page.getByLabel("3MF-Datei").setInputFiles(FIXTURE("not-a-3mf.3mf").path);
+  await page.getByRole("button", { name: "Hochladen" }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("3MF");
 
   // The title and description are edited behind the pencil.
   await page.getByRole("button", { name: "Titel und Beschreibung bearbeiten" }).click();
@@ -95,7 +102,7 @@ test("create a customer, copy its link, add a model with its first 3MF, upload a
 
   // The customer page lists the model with its newest version, and the customer's own page shows it.
   await page.getByRole("navigation", { name: "Brotkrumen" }).getByRole("link", { name }).click();
-  await expect(page.getByRole("link", { name: /Rampe groß/ })).toContainText("Version 2");
+  await expect(page.getByRole("link", { name: /Rampe groß/ })).toContainText("Version 3");
   expect((await request.get(first)).status()).toBe(200);
 
   // Renewing asks first, and the old link then answers 404.

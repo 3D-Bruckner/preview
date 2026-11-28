@@ -1,17 +1,33 @@
+"use client";
+import type { Facts, NamedFigures } from "@/backend/client";
 import { Card } from "@/components/Card";
-import { copyFor } from "@/components/copy";
+import { useCopy, useLocale } from "@/components/CopyProvider";
 import { formatGrams, hoursMinutes } from "@/components/format";
+import { linesWithPicks } from "@/components/printshare";
 import { RefreshWhilePending } from "@/components/RefreshWhilePending";
 import { GREY_HEX } from "@/components/viewer/colours";
-import type { NamedFigures } from "@/backend/client";
+import { useWishes } from "@/components/Wishes";
 
 /**
- * The Druck card of a model page's side panel: print time and weight of the whole model, and each filament's grams, named as the
- * operator's list names it when one matches its colour and material exactly. While the slicer
+ * The Druck card under the view: print time and weight of the whole model, and each filament's grams, named as the operator's list
+ * names it when one matches its colour and material exactly. With colours picked, the grams follow them (linesWithPicks: a slot's grams
+ * shared among its parts by volume); time and weight stay the slicer's. While the slicer
  * works it out, a line that says so (and the page looks again by itself); without figures and nothing pending, no card.
  */
-export function PrintFigures({ lang, figures, pending }: { lang: string; figures: NamedFigures | null; pending: boolean }) {
-  const t = copyFor(lang).customer.print;
+export function PrintFigures({
+  figures,
+  pending,
+  facts,
+  volumes,
+}: {
+  figures: NamedFigures | null;
+  pending: boolean;
+  facts: Facts;
+  volumes: ReadonlyMap<string, number> | null;
+}) {
+  const t = useCopy().customer.print;
+  const lang = useLocale();
+  const { picked, filaments } = useWishes();
   if (!figures && !pending) return null;
   if (!figures)
     return (
@@ -23,8 +39,9 @@ export function PrintFigures({ lang, figures, pending }: { lang: string; figures
       </Card>
     );
   const { h, m } = hoursMinutes(figures.seconds);
+  const { lines, changed } = linesWithPicks(figures, facts, volumes, picked, filaments);
   return (
-    <Card id="print" title={t.title} aside={t.whole}>
+    <Card id="print" title={t.title} aside={changed ? t.withPicks : t.whole}>
       <dl className="grid grid-cols-2 tabular">
         {(
           [
@@ -38,10 +55,10 @@ export function PrintFigures({ lang, figures, pending }: { lang: string; figures
           </div>
         ))}
       </dl>
-      {figures.filaments.length > 0 && (
+      {lines.length > 0 && (
         <ul className="divide-y divide-border border-t border-border">
-          {figures.filaments.map((f) => (
-            <li key={f.slot} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+          {lines.map((f) => (
+            <li key={f.key} className="flex items-center gap-3 px-4 py-2.5 text-sm">
               <span
                 aria-hidden="true"
                 className="size-[18px] shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(127_127_127/0.45)]"
@@ -55,6 +72,7 @@ export function PrintFigures({ lang, figures, pending }: { lang: string; figures
           ))}
         </ul>
       )}
+      {changed && <p className="border-t border-border px-4 py-2.5 text-xs text-muted">{t.picksHint}</p>}
     </Card>
   );
 }

@@ -25,6 +25,8 @@ type Props = {
   /** What is shown, measured (for the chip), and where the view reports it. */
   size?: Size | null;
   onSize?: (size: Size) => void;
+  /** Each part's volume, once the 3MF is read (for the Druck card's shares). */
+  onVolumes?: (volumes: ReadonlyMap<string, number>) => void;
 };
 
 const NONE: ReadonlySet<string> = new Set();
@@ -60,6 +62,7 @@ function Viewer({
   colours = NO_COLOURS,
   size = null,
   onSize,
+  onVolumes,
   focusLabel = null,
   onWhole,
 }: Props) {
@@ -76,9 +79,9 @@ function Viewer({
   const [direction, setDirection] = useState<CameraDirection | null>("iso");
   const [grid, setGrid] = useState(true);
   // What the view must show once it opens, when the visitor picked it while the 3MF was still loading.
-  const picked = useRef({ focused, hidden, hovered, colours, onSize });
+  const picked = useRef({ focused, hidden, hovered, colours, onSize, onVolumes });
   useEffect(() => {
-    picked.current = { focused, hidden, hovered, colours, onSize };
+    picked.current = { focused, hidden, hovered, colours, onSize, onVolumes };
   });
   // The colours the view shows now, to paint only what changed.
   const painted = useRef<ReadonlyMap<string, string>>(NO_COLOURS);
@@ -101,6 +104,7 @@ function Viewer({
           onRotating: setRotating,
           onError: () => setState("error"),
           onSize: (s) => picked.current.onSize?.(s),
+          onVolumes: (v) => picked.current.onVolumes?.(v),
           onUserMove: () => setDirection(null),
         });
         view.current = opened;

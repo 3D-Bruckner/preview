@@ -279,10 +279,10 @@ describe("the view's parts and camera", () => {
     view.setColour("4:0", null);
     expect(colour("4:0")).toEqual(["ffffff"]);
     // A highlight on a recoloured part still lights it up, and clears back to the picked colour.
-    view.setColour("2:0", "#123456");
+    view.setColour("2:0", "#3b6fa0");
     view.highlight("2:0");
     view.highlight(null);
-    expect(colour("2:0")).toEqual(["123456"]);
+    expect(colour("2:0")).toEqual(["3b6fa0"]);
   });
 
   it("highlights a part's meshes in the accent, and null clears it", () => {
