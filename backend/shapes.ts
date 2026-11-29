@@ -149,6 +149,14 @@ export function modelOf(rt: Runtime, m: Model): z.infer<typeof modelSchema> {
   return modelJson(rt.config.publicUrl, m, customer.value);
 }
 
+/** A version that was deleted. */
+export const deletedVersionSchema = z.object({ id: ID, model_id: ID, number: z.number().int() });
+export const deletedVersion = (v: { id: string; modelId: string; number: number }): z.infer<typeof deletedVersionSchema> => ({
+  id: v.id,
+  model_id: v.modelId,
+  number: v.number,
+});
+
 // ---- Message templates
 
 export const messageInputSchema = z.object({

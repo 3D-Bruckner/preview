@@ -14,6 +14,7 @@ import {
   deleteCustomer,
   deleteFilament,
   deleteMessageTemplate,
+  deleteVersion,
   renewLink,
   resliceVersion,
   updateMessageTemplate,
@@ -141,6 +142,16 @@ export async function saveModel(_prev: Result | null, fd: FormData): Promise<Res
   if (!out.ok) return refused(t, out, t.admin.refused.title);
   refresh();
   return { ok: true, message: t.admin.customer.saved };
+}
+
+/** Deletes a version for good; only a refusal comes back as words (its card is gone otherwise). */
+export async function removeVersion(id: string): Promise<Result> {
+  const t = await words();
+  if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
+  const out = deleteVersion(runtime(), id);
+  if (!out.ok) return refused(t, out, t.admin.refused.other);
+  refresh();
+  return { ok: true };
 }
 
 export async function reslice(_prev: Result | null, fd: FormData): Promise<Result> {

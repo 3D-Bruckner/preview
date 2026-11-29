@@ -1,5 +1,5 @@
 // The admin pages: the person who runs the instance manages customers, their links, models and versions. Signed out, none opens.
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { PHONE } from "./app";
@@ -288,4 +288,31 @@ test("a customer's own address shows their pages, replaces the link, and goes wi
   await expect(page.getByText("Neuer Link angelegt")).toBeVisible();
   expect((await visitor.goto(`/${name}`))?.status()).toBe(404);
   await visitor.context().close();
+});
+
+test("download a version's 3MF, and delete a version after being asked", async ({ page, request }) => {
+  const c = customer(unique("Karla"));
+  const m = model(c, "Schöne Rampe");
+  const v1 = await version(m);
+  await version(m, { threemf: "keychain.3mf" });
+  expect((await request.get(`/api/versions/${v1.id}/3mf`)).status()).toBe(401);
+  await signIn(page, `/models/${m.id}`);
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("link", { name: "3MF herunterladen (Version 1)" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("Schöne Rampe v1.3mf");
+  expect(readFileSync(await download.path()).equals(readFileSync(FIXTURE("ramp.3mf").path))).toBe(true);
+
+  const remove = page.getByRole("button", { name: "Version 2 löschen" });
+  await remove.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+  await remove.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByRole("heading", { name: /^Version 2/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /^Version 1/ })).toBeVisible();
+  await page.getByRole("button", { name: "Version 1 löschen" }).click();
+  await expect(page.getByRole("dialog")).toContainText("einzige Version");
+  await page.getByRole("dialog").getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByText("Noch keine Version")).toBeVisible();
+  expect((await page.request.get(`/api/versions/${v1.id}/3mf`)).status()).toBe(404);
 });

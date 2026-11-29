@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createCustomer, customerByToken, deleteCustomer } from "./customers";
-import { addVersion, versionFile } from "./files";
+import { addVersion, deleteVersion, downloadName, versionFile } from "./files";
 import { sendFeedback } from "./feedback";
 import { createModel, getModel } from "./models";
 import type { Outcome } from "./outcome";
@@ -34,6 +34,37 @@ function value<T>(o: Outcome<T>): T {
 
 const filesDir = () => join(rt.config.dataDir, "files");
 const stored = () => (existsSync(filesDir()) ? readdirSync(filesDir(), { recursive: true }) : []);
+
+describe("deleteVersion", () => {
+  const add = async () =>
+    value(await addVersion(rt, modelId, { threemf: fixture("ramp.3mf"), preview: fixture("preview.png"), drawings: [fixture("preview.png")] }));
+  it("takes its rows, files and feedback, keeps the others', and never gives its number again", async () => {
+    const [v1, v2] = [await add(), await add()];
+    const link = rt.store.customer(rt.store.model(modelId)!.customer_id)!.link_token!;
+    const say = async (n: number) => value(await sendFeedback(rt, link, { modelId, versionNumber: n, comment: "Schön", wishes: [] }));
+    await say(1);
+    await say(2);
+    expect(value(deleteVersion(rt, v2.id))).toEqual({ id: v2.id, modelId, number: 2 });
+    expect(value(listVersions(rt, modelId)).map((v) => v.id)).toEqual([v1.id]);
+    expect(readdirSync(join(filesDir(), modelId))).toEqual([v1.id]);
+    expect(rt.store.drawing(v2.id, v2.drawings[0]!.id)).toBeUndefined();
+    expect(rt.store.feedback({ versionIds: [v1.id, v2.id] }).map((f) => f.version_id)).toEqual([v1.id]);
+    expect(deleteVersion(rt, v2.id)).toMatchObject({ ok: false, reason: "not_found" });
+    expect((await add()).number).toBe(3);
+  });
+
+  it("names a download after the model and the version, without what a file name can't hold", async () => {
+    const v = await add();
+    expect(downloadName(rt, v.id)).toBe("Vase v1.3mf");
+    for (const [title, name] of [
+      ['Größe: 5/6 "neu"\n', "Größe 5 6 neu v1.3mf"],
+      ["..//", "model v1.3mf"],
+    ]) {
+      rt.store.updateModel(modelId, { title: title!, updated_at: "2026-11-29T00:00:00.000Z" });
+      expect(downloadName(rt, v.id)).toBe(name);
+    }
+  });
+});
 
 describe("deleteCustomer", () => {
   it("takes the link, models, versions, feedback and files, and leaves another customer's alone", async () => {
