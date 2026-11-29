@@ -175,3 +175,77 @@ test("signed out, an admin page's redirect does not carry the customer's name or
     expect(await res.text()).not.toContain(secret);
   }
 });
+
+test("delete a customer after being asked; their link and models are gone", async ({ page }) => {
+  const c = customer(unique("Weg"));
+  const m = model(c, "Rampe");
+  await signIn(page, `/customers/${c.id}`);
+  const ask = async () => {
+    await page.getByRole("button", { name: "Kunde bearbeiten" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Kunde löschen" }).click();
+    await expect(page.getByRole("dialog")).toContainText("1 Modell wird");
+  };
+  await ask();
+  await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: c.name })).toBeVisible();
+  await ask();
+  await page.getByRole("dialog").getByRole("button", { name: "Kunde löschen" }).click();
+  await expect(page).toHaveURL(/:3310\/$/);
+  await expect(page.getByText(c.name)).toHaveCount(0);
+  for (const path of [`/models/${m.id}`, `/k/${c.link}`]) expect((await page.goto(path))?.status()).toBe(404);
+});
+
+test("templates of one's own are picked on the customer's page and edited for one message", async ({ page }) => {
+  const c = customer(unique("Emma"));
+  const names = [unique("Erster Link"), unique("Abholung")];
+  const mail = page.getByRole("link", { name: "Mail" });
+  const name = page.getByLabel("Name der Vorlage");
+  const text = page.getByRole("textbox", { name: "Text", exact: true });
+  const subject = page.getByLabel("Betreff (nur Mail)");
+  const pick = page.getByRole("combobox", { name: "Vorlage", exact: true });
+  const save = page.getByRole("button", { name: "Speichern" }).last();
+  await signIn(page, "/settings");
+  await name.fill(names[0]!);
+  await subject.fill("Für {name}");
+  await text.fill("Servus {name},\nschau: {link}");
+  await save.click();
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
+  await expect(pick.locator("option:checked")).toHaveText(names[0]!);
+  await pick.selectOption({ label: "Neue Vorlage" });
+  await expect(text).toHaveValue("");
+  // A refused template stays in the fields.
+  await name.fill(names[0]!);
+  await text.fill("Kannst du abholen.");
+  await save.click();
+  await expect(page.getByRole("alert").filter({ hasText: "gibt es schon" })).toBeVisible();
+  await expect(text).toHaveValue("Kannst du abholen.");
+  await name.fill(names[1]!);
+  await save.click();
+  await expect(pick.locator("option:checked")).toHaveText(names[1]!);
+
+  await page.goto(`/customers/${c.id}`);
+  const message = page.getByRole("textbox", { name: "Nachricht", exact: true });
+  await expect(mail).toHaveAttribute("href", new RegExp(`^mailto:\\?subject=F%C3%BCr%20Emma&body=Servus%20Emma%2C%0D%0Aschau%3A%20.*${c.link}$`));
+  await pick.selectOption({ label: names[1]! });
+  await expect(message).toHaveValue("Kannst du abholen.");
+  await message.fill("Kannst du morgen abholen.");
+  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/?text=Kannst%20du%20morgen%20abholen.");
+  // The edit was for this message only.
+  // Another name is in the text at once.
+  await page.getByRole("button", { name: "Kunde bearbeiten" }).click();
+  await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Emilia");
+  await page.getByRole("dialog").getByRole("button", { name: "Speichern" }).click();
+  await expect(message).toHaveValue(/^Servus Emilia,/);
+  await page.getByRole("link", { name: "Vorlagen bearbeiten" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Einstellungen" })).toBeVisible();
+  await pick.selectOption({ label: names[1]! });
+  await expect(text).toHaveValue("Kannst du abholen.");
+  for (const n of names) {
+    await pick.selectOption({ label: n });
+    await page.getByRole("button", { name: "Vorlage löschen" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Vorlage löschen" }).click();
+    await expect(pick.locator("option", { hasText: n })).toHaveCount(0);
+  }
+  await page.goto(`/customers/${c.id}`);
+  await expect(pick.locator("option")).toHaveText(["Standard"]);
+});

@@ -11,7 +11,7 @@ preview's MCP server is at `<PUBLIC_URL>/mcp` (Streamable HTTP, POST only), for 
 - **The server's instructions** (`MCP_INSTRUCTIONS`) say what the app is, that customers never sign in, and that versions are uploaded with the REST multipart route (`POST /api/models/{id}/versions`) from the workshop, not over MCP; every version is visible on the customer's link at once.
 - **Links.** Every customer and model result carries `link_url` (`<PUBLIC_URL>/k/<token>` for a customer, `/k/<token>/<modelId>` for a model; null once the customer's link is revoked) and `admin_url` (`/customers/<id>`, `/models/<id>` in the web app).
 
-## The 21 tools
+## The 26 tools
 
 ### Customers
 
@@ -23,6 +23,16 @@ preview's MCP server is at `<PUBLIC_URL>/mcp` (Streamable HTTP, POST only), for 
 | `get_customer`    | `id`                                                   | the customer, with `link_url` (null when revoked)                                               | renew or revoke the link                                  |
 | `renew_link`      | `id`                                                   | the customer with the new `link_url`                                                            | the old link stopped working; send the new one            |
 | `revoke_link`     | `id`                                                   | the customer, `link_url` null                                                                   | nobody can open their page until `renew_link`             |
+| `delete_customer` | `id`                                                   | `id`, `models`: how many went with them                                                         | that it is for good, files and feedback included          |
+
+### Messages
+
+| Tool                      | Input                                                                       | Returns                                                      | Guidance says                                                                                               |
+| ------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `list_message_templates`  | none                                                                        | `templates` in the order they were made: name, subject, text | with none, that the app's own wording is offered; else that the first is what a customer's page starts with |
+| `create_message_template` | `name`, `text` (with `{name}` and `{link}` where wanted), `subject?` (mail) | the template                                                 | that it can be picked; whether its text lacks the link                                                      |
+| `update_message_template` | `id`, any of `name`, `subject`, `text`                                      | the template                                                 | that messages already sent are as they were                                                                 |
+| `delete_message_template` | `id`                                                                        | `id`                                                         | what is offered with none left                                                                              |
 
 ### Models and versions
 

@@ -4,6 +4,7 @@ import * as z from "zod";
 import { getCustomer, type Customer } from "./customers";
 import type { Feedback } from "./feedback";
 import { FILAMENT_MATERIAL_MAX, FILAMENT_NAME_MAX, type Filament } from "./filaments";
+import { MESSAGE_NAME_MAX, MESSAGE_SUBJECT_MAX, MESSAGE_TEXT_MAX, type MessageTemplate } from "./messages";
 import type { Model } from "./models";
 import type { Runtime } from "./runtime";
 import type { Version } from "./versions";
@@ -142,6 +143,26 @@ export function modelOf(rt: Runtime, m: Model): z.infer<typeof modelSchema> {
   if (!customer.ok) throw new Error(`model ${m.id} has no customer ${m.customerId}`);
   return modelJson(rt.config.publicUrl, m, customer.value);
 }
+
+// ---- Message templates
+
+export const messageInputSchema = z.object({
+  name: z.string().trim().min(1).max(MESSAGE_NAME_MAX).describe("What the operator picks it by; no two share one."),
+  subject: z.string().max(MESSAGE_SUBJECT_MAX).optional().describe("The mail's subject, one line; WhatsApp has none."),
+  text: z.string().trim().min(1).max(MESSAGE_TEXT_MAX).describe("The message, free text. {name} becomes the customer's first name, {link} their link."),
+});
+
+export const messagePatchSchema = messageInputSchema.partial();
+
+export const messageSchema = z.object({ id: ID, name: z.string(), subject: z.string(), text: z.string(), created_at: z.string() });
+
+export const messageJson = (m: MessageTemplate): z.infer<typeof messageSchema> => ({
+  id: m.id,
+  name: m.name,
+  subject: m.subject,
+  text: m.text,
+  created_at: m.createdAt,
+});
 
 // ---- Filaments
 

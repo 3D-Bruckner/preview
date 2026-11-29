@@ -115,4 +115,17 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // The operator's message templates (backend/messages.ts): texts they named and wrote, to send a customer their link with.
+    name: "message_templates",
+    sql: `
+      create table message_templates (
+        id text primary key,
+        name text not null unique,
+        subject text not null,
+        text text not null,
+        created_at text not null
+      );
+    `,
+  },
 ];

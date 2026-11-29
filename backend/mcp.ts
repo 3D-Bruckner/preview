@@ -6,10 +6,11 @@
 import { defineTool, refuse, type McpContext, type Tool } from "next-app-kit/mcp";
 import { createApiToken, listApiTokens, revokeApiToken } from "next-app-kit/tokens";
 import * as z from "zod";
-import { createCustomer, getCustomer, listCustomers, renewLink, revokeLink, updateCustomer, type Customer } from "./customers";
+import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, revokeLink, updateCustomer, type Customer } from "./customers";
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
+import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
 import { createModel, listModels, updateModel } from "./models";
 import type { Outcome } from "./outcome";
 import type { Runtime } from "./runtime";
@@ -23,6 +24,10 @@ import {
   feedbackJson,
   feedbackSchema,
   markSeenSchema,
+  messageInputSchema,
+  messageJson,
+  messagePatchSchema,
+  messageSchema,
   filamentInputSchema,
   filamentJson,
   filamentPatchSchema,
@@ -157,6 +162,19 @@ export function mcpTools(rt: Runtime): Tool[] {
         const c = revokeLink(rt, id);
         if (!c.ok) return refused(c);
         return { ...customerJson(base, c.value), guidance: ["The link no longer opens anything and the customer sees no models; renew_link makes a new one."] };
+      },
+    }),
+    defineTool({
+      name: "delete_customer",
+      description:
+        "Delete a customer for good, with their link, models, versions, files and feedback; it can't be undone. Ask the person first. To only close their page, use revoke_link.",
+      input: z.object({ id: z.string().min(1).describe("The customer's id.") }),
+      output: z.object({ id: z.string(), models: z.number().int() }),
+      annotations: DELETE,
+      handle: async ({ id }) => {
+        const d = deleteCustomer(rt, id);
+        if (!d.ok) return refused(d);
+        return { ...d.value, guidance: [`Deleted for good, with ${d.value.models} model(s), their files and feedback; their link opens nothing any more.`] };
       },
     }),
     // Models
@@ -315,6 +333,69 @@ export function mcpTools(rt: Runtime): Tool[] {
         const d = deleteFilament(rt, id);
         if (!d.ok) return refused(d);
         return { ...d.value, guidance: ["Deleted; customers can't pick it any more."] };
+      },
+    }),
+    // Messages
+    defineTool({
+      name: "list_message_templates",
+      description:
+        "The operator's message templates, in the order they were made: named texts to send a customer their link with, picked and edited on the customer's page in the web app.",
+      input: z.object({}),
+      output: z.object({ templates: z.array(messageSchema) }),
+      annotations: READ,
+      handle: async () => {
+        const list = listMessageTemplates(rt);
+        return {
+          templates: list.map(messageJson),
+          guidance: [
+            list.length === 0
+              ? "None yet: the customer's page offers the app's own wording. create_message_template adds the first."
+              : "A customer's page starts with the first one. preview itself sends nothing.",
+          ],
+        };
+      },
+    }),
+    defineTool({
+      name: "create_message_template",
+      description: "Add a message template. In its text and subject {name} becomes the customer's first name and {link} their link.",
+      input: messageInputSchema,
+      output: messageSchema,
+      annotations: WRITE,
+      handle: async (input) => {
+        const m = createMessageTemplate(rt, input as MessageInput);
+        if (!m.ok) return refused(m);
+        return {
+          ...messageJson(m.value),
+          guidance: [
+            m.value.text.includes("{link}")
+              ? "It can be picked on every customer's page now."
+              : "It can be picked now; its text has no {link}, so the customer's link isn't in it.",
+          ],
+        };
+      },
+    }),
+    defineTool({
+      name: "update_message_template",
+      description: "Change a message template; only what is given changes.",
+      input: messagePatchSchema.extend({ id: z.string().min(1).describe("The template's id (list_message_templates).") }),
+      output: messageSchema,
+      annotations: WRITE,
+      handle: async ({ id, ...patch }) => {
+        const m = updateMessageTemplate(rt, id, patch);
+        if (!m.ok) return refused(m);
+        return { ...messageJson(m.value), guidance: ["Changed; messages already sent are as they were."] };
+      },
+    }),
+    defineTool({
+      name: "delete_message_template",
+      description: "Delete a message template; its text is lost.",
+      input: z.object({ id: z.string().min(1).describe("The template's id (list_message_templates).") }),
+      output: z.object({ id: z.string() }),
+      annotations: DELETE,
+      handle: async ({ id }) => {
+        const d = deleteMessageTemplate(rt, id);
+        if (!d.ok) return refused(d);
+        return { ...d.value, guidance: ["Deleted; with none left, the customer's page offers the app's own wording."] };
       },
     }),
     // Feedback

@@ -8,11 +8,15 @@ import { redirect } from "next/navigation";
 import { createApiToken, revokeApiToken } from "next-app-kit/tokens";
 import {
   createCustomer,
+  createMessageTemplate,
   createFilament,
   createModel,
+  deleteCustomer,
   deleteFilament,
+  deleteMessageTemplate,
   renewLink,
   resliceVersion,
+  updateMessageTemplate,
   updateFilament,
   revokeLink,
   updateCustomer,
@@ -84,6 +88,15 @@ export async function saveCustomer(_prev: Result | null, fd: FormData): Promise<
   return { ok: true, message: t.admin.customer.saved };
 }
 
+/** Deletes a customer for good and goes back to the list; only a refusal comes back. */
+export async function removeCustomer(id: string): Promise<Result> {
+  const t = await words();
+  if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
+  const out = deleteCustomer(runtime(), id);
+  if (!out.ok) return refused(t, out, t.admin.refused.other);
+  redirect("/");
+}
+
 export async function renewCustomerLink(id: string): Promise<Result> {
   const t = await words();
   if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
@@ -127,6 +140,29 @@ export async function reslice(_prev: Result | null, fd: FormData): Promise<Resul
   if (!out.ok) return refused(t, out, t.admin.refused.other);
   refresh();
   return { ok: true, message: t.admin.model.figures.resliced };
+}
+
+// ---- message templates (settings)
+
+/** Saves the template with the form's id, or makes a new one (no id); answers its id. */
+export async function saveMessage(fd: FormData): Promise<Result> {
+  const t = await words();
+  if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
+  const id = field(fd, "id");
+  const input = { name: field(fd, "name"), subject: field(fd, "subject"), text: field(fd, "text") };
+  const out = id ? updateMessageTemplate(runtime(), id, input) : createMessageTemplate(runtime(), input);
+  if (!out.ok) return out.reason === "conflict" ? { ok: false, error: t.settings.messages.taken } : refused(t, out, t.settings.messages.invalid);
+  refresh();
+  return { ok: true, message: t.settings.messages.saved, id: out.value.id };
+}
+
+export async function removeMessage(id: string): Promise<Result> {
+  const t = await words();
+  if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
+  const out = deleteMessageTemplate(runtime(), id);
+  if (!out.ok) return refused(t, out, t.admin.refused.other);
+  refresh();
+  return { ok: true, message: t.settings.messages.removed };
 }
 
 // ---- filaments (settings)
