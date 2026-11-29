@@ -50,6 +50,8 @@ export interface View {
   focus(keys: ReadonlySet<string> | null): void;
   /** Hides these parts (every placement); the framing stays. */
   setHidden(keys: ReadonlySet<string>): void;
+  /** The page's look changed (a theme switch): lift the filaments to this lightness and light parts up in this accent. */
+  setLook(look: { minLightness?: number; accent?: string }): void;
   /** Lights that part up in the accent (null: none). */
   highlight(key: string | null): void;
   /** Paints that part (every placement) in a filament's colour, #rrggbb; null: the file's own colour again. */
@@ -273,11 +275,16 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
 
   const meshes: Mesh[] = [];
   model.traverse((o) => void (o instanceof Mesh && meshes.push(o)));
-  const min = options.minLightness ?? MIN_LIGHTNESS;
-  // parts.ts lifted the colours to MIN_LIGHTNESS; a dark page asks for more.
-  if (min > MIN_LIGHTNESS)
-    for (const m of meshes)
-      for (const mat of [m.material].flat() as MeshStandardMaterial[]) if (!mat.map && !mat.vertexColors) mat.color.copy(forView(mat.color, min));
+  let min = options.minLightness ?? MIN_LIGHTNESS;
+  const materials = (m: Mesh) => [m.material].flat() as MeshStandardMaterial[];
+  // parts.ts lifted the colours to MIN_LIGHTNESS; a dark page asks for more. Each plain colour is kept as it came (`base`), and a picked
+  // one as picked (`pick`), so a theme switch lifts from those again, up or down.
+  for (const m of meshes) for (const mat of materials(m)) if (!mat.map && !mat.vertexColors) mat.userData.base = mat.color.getHex();
+  const lift = (mat: MeshStandardMaterial) => {
+    const from = (mat.userData.pick as string | undefined) ?? (mat.userData.base as number | undefined);
+    if (from !== undefined) mat.color.copy(forView(from, min));
+  };
+  for (const m of meshes) for (const mat of materials(m)) lift(mat);
   if (options.onVolumes) {
     const volumes = new Map<string, number>();
     for (const m of meshes) if (m.name) volumes.set(m.name, (volumes.get(m.name) ?? 0) + volumeOf(m));
@@ -337,6 +344,7 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
     options.onSize?.(size());
   };
   const accent = new Color(options.accent ?? "#888888");
+  let lit: string | null = null;
 
   // Drawn only when something moved: a still view costs the phone nothing but the frame callback. The turntable goes by the clock, not
   // by frames, so a slow phone turns as far in the same time.
@@ -436,20 +444,34 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
             vertexColors: boolean;
           };
           if (hex === null) {
+            delete mat.userData.pick;
             mat.color.setHex(own.color);
             mat.map = own.map;
             mat.vertexColors = own.vertexColors;
           } else {
-            mat.color.copy(forView(hex, min));
+            mat.userData.pick = hex;
             mat.map = null;
             mat.vertexColors = false;
           }
+          lift(mat);
           mat.needsUpdate = true;
         }
       }
       dirty = true;
     },
+    setLook(look) {
+      if (look.minLightness !== undefined && look.minLightness !== min) {
+        min = look.minLightness;
+        for (const m of meshes) for (const mat of materials(m)) lift(mat);
+      }
+      if (look.accent) {
+        accent.set(look.accent);
+        this.highlight(lit);
+      }
+      dirty = true;
+    },
     highlight(key) {
+      lit = key;
       for (const m of meshes)
         for (const mat of [m.material].flat() as MeshStandardMaterial[]) {
           if (!mat.emissive) continue;
