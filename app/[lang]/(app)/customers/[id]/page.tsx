@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { fillMessage, getCustomer, listMessageTemplates, listFeedback, listModels, listVersions, modelSeenAt } from "@/backend";
+import { customerPath, fillMessage, getCustomer, isLinkName, listMessageTemplates, listFeedback, listModels, listVersions, modelSeenAt } from "@/backend";
 import { requirePerson } from "@/app/_lib/signin";
 import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
@@ -40,7 +40,7 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
     const own = feedback.filter((f) => f.modelId === m.id);
     return { model: m, newest, seen: modelSeenAt(rt, m.id), feedback: own.length, unseen: own.filter((f) => !f.seenAt).length };
   });
-  const url = c.link ? `${rt.config.publicUrl}/k/${c.link}` : null;
+  const url = c.link ? `${rt.config.publicUrl}${customerPath(c.link)}` : null;
   // The app's wording goes to the customer, so it is in their language.
   const theirs = copyFor(c.language).admin.customer;
   const first = c.name.split(/\s+/)[0] ?? c.name;
@@ -70,6 +70,8 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
           customerId={c.id}
           name={first}
           url={url}
+          base={`${rt.config.publicUrl}/`}
+          linkName={c.link && isLinkName(c.link) ? c.link : null}
           messages={templates.map((m) => ({ id: m.id, name: m.name, subject: fill(m.subject), text: fill(m.text) }))}
           seen={c.lastSeenAt ? t.seen(first, formatSeen(lang, c.lastSeenAt)) : t.neverSeen(first)}
         />

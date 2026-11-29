@@ -6,7 +6,7 @@
 import { defineTool, refuse, type McpContext, type Tool } from "next-app-kit/mcp";
 import { createApiToken, listApiTokens, revokeApiToken } from "next-app-kit/tokens";
 import * as z from "zod";
-import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, revokeLink, updateCustomer, type Customer } from "./customers";
+import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, revokeLink, setLinkName, updateCustomer, type Customer } from "./customers";
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
@@ -28,6 +28,7 @@ import {
   messageJson,
   messagePatchSchema,
   messageSchema,
+  linkNameSchema,
   filamentInputSchema,
   filamentJson,
   filamentPatchSchema,
@@ -150,6 +151,19 @@ export function mcpTools(rt: Runtime): Tool[] {
         if (!c.ok) return refused(c);
         const json = customerJson(base, c.value);
         return { ...json, guidance: [`The old link stopped working. The new one is ${json.link_url}; send it to the customer.`] };
+      },
+    }),
+    defineTool({
+      name: "set_link_name",
+      description:
+        "Give a customer an address of the operator's choice (<base>/<name>) in place of their link, which stops working at once. Anyone who guesses the name sees the customer's models, so it is for what may be public, such as a demo; ask the person before doing it for a real customer.",
+      input: linkNameSchema.extend({ id: z.string().min(1).describe("The customer's id.") }),
+      output: customerSchema,
+      annotations: DELETE,
+      handle: async ({ id, name }) => {
+        const c = setLinkName(rt, id, name);
+        if (!c.ok) return refused(c);
+        return { ...customerJson(base, c.value), guidance: ["The old link no longer works. Anyone can guess this one; renew_link makes a secret one again."] };
       },
     }),
     defineTool({

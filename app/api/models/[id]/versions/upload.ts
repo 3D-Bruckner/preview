@@ -1,5 +1,5 @@
 import { MultipartError, readMultipart, type Multipart } from "next-app-kit/multipart";
-import { addVersion, getCustomer, getModel, UPLOAD_TYPES, type Runtime } from "@/backend";
+import { addVersion, customerPath, getCustomer, getModel, UPLOAD_TYPES, type Runtime } from "@/backend";
 import { copyFor, languageOf } from "@/components/copy";
 
 // One version per request: the form's fields are `model` (one 3MF), `preview` (one PNG, optional when the 3MF has a picture of its own), `drawing` (0 to 10 PNG, SVG or PDF) and the text
@@ -49,7 +49,7 @@ export async function uploadVersion(rt: Runtime, req: Request, modelId: string):
       );
     const customer = getCustomer(rt, model.value.customerId);
     const token = customer.ok ? customer.value.link : null;
-    const link = token ? `${rt.config.publicUrl}/k/${token}/${modelId}` : null;
+    const link = token ? `${rt.config.publicUrl}${customerPath(token)}/${modelId}` : null;
     const { id, number, note } = added.value;
     return Response.json({ id, number, note, link }, { status: 201, headers: { "cache-control": "no-store" } });
   } finally {

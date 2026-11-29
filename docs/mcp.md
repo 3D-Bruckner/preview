@@ -11,19 +11,20 @@ preview's MCP server is at `<PUBLIC_URL>/mcp` (Streamable HTTP, POST only), for 
 - **The server's instructions** (`MCP_INSTRUCTIONS`) say what the app is, that customers never sign in, and that versions are uploaded with the REST multipart route (`POST /api/models/{id}/versions`) from the workshop, not over MCP; every version is visible on the customer's link at once.
 - **Links.** Every customer and model result carries `link_url` (`<PUBLIC_URL>/k/<token>` for a customer, `/k/<token>/<modelId>` for a model; null once the customer's link is revoked) and `admin_url` (`/customers/<id>`, `/models/<id>` in the web app).
 
-## The 26 tools
+## The 27 tools
 
 ### Customers
 
-| Tool              | Input                                                  | Returns                                                                                         | Guidance says                                             |
-| ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `list_customers`  | none                                                   | `customers` by name, each with `link_url` and `last_seen_at` (when the customer last opened it) | `create_customer` when there are none                     |
-| `create_customer` | `name`, `note?`, `language?` (`de` default, or `en`)   | the customer, with `link_url`                                                                   | send them the link; `create_model` adds their first model |
-| `update_customer` | `id`, any of `name`, `note` (empty clears), `language` | the customer                                                                                    | the link is the same as before                            |
-| `get_customer`    | `id`                                                   | the customer, with `link_url` (null when revoked)                                               | renew or revoke the link                                  |
-| `renew_link`      | `id`                                                   | the customer with the new `link_url`                                                            | the old link stopped working; send the new one            |
-| `revoke_link`     | `id`                                                   | the customer, `link_url` null                                                                   | nobody can open their page until `renew_link`             |
-| `delete_customer` | `id`                                                   | `id`, `models`: how many went with them                                                         | that it is for good, files and feedback included          |
+| Tool              | Input                                                      | Returns                                                                                         | Guidance says                                             |
+| ----------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `list_customers`  | none                                                       | `customers` by name, each with `link_url` and `last_seen_at` (when the customer last opened it) | `create_customer` when there are none                     |
+| `create_customer` | `name`, `note?`, `language?` (`de` default, or `en`)       | the customer, with `link_url`                                                                   | send them the link; `create_model` adds their first model |
+| `update_customer` | `id`, any of `name`, `note` (empty clears), `language`     | the customer                                                                                    | the link is the same as before                            |
+| `get_customer`    | `id`                                                       | the customer, with `link_url` (null when revoked)                                               | renew or revoke the link                                  |
+| `renew_link`      | `id`                                                       | the customer with the new `link_url`                                                            | the old link stopped working; send the new one            |
+| `revoke_link`     | `id`                                                       | the customer, `link_url` null                                                                   | nobody can open their page until `renew_link`             |
+| `set_link_name`   | `id`, `name` (3 to 31 lower-case letters, digits, hyphens) | the customer, with `link_url` at `<PUBLIC_URL>/<name>`                                          | the old link stopped working; anyone can guess this one   |
+| `delete_customer` | `id`                                                       | `id`, `models`: how many went with them                                                         | that it is for good, files and feedback included          |
 
 ### Messages
 

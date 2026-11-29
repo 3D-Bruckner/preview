@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { customerModel, recordView } from "@/backend";
+import { customerModel, customerPath, recordView } from "@/backend";
 import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
 import { formatDay } from "@/components/format";
@@ -35,12 +35,12 @@ export default async function CustomerModelPage({ params, searchParams }: Props)
   const asked = Number((await searchParams).v);
   const shown = view.versions.find((v) => v.number === asked) ?? view.versions[0]!;
   if (!(await rt.person(await headers()))) recordView(rt, token, shown.id);
-  const href = (n: number) => `/k/${token}/${view.model.id}?v=${n}`;
+  const href = (n: number) => `${customerPath(token)}/${view.model.id}?v=${n}`;
   const when = (iso: string) => <time dateTime={iso}>{formatDay(lang, iso)}</time>;
   return (
     <>
       <nav aria-label={t.breadcrumb} className="flex items-center gap-1.5 text-sm text-muted">
-        <Link href={`/k/${token}`} className="underline underline-offset-3 hover:text-ink">
+        <Link href={customerPath(token)} className="underline underline-offset-3 hover:text-ink">
           {t.yourModels}
         </Link>
         <CrumbIcon aria-hidden="true" className="size-3.5 shrink-0" />

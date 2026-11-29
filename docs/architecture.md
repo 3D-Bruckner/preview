@@ -42,6 +42,10 @@ The operator keeps one list of **filaments** (`backend/filaments.ts`, table `fil
 
 **Feedback** (`backend/feedback.ts`, table `feedback`) is a comment (≤ 2000 characters) and colour wishes on one version. The customer's page sends it through its route's server action, and `sendFeedback` starts from `customerByToken`, like every customer read: another customer's model or an unknown version is refused like a missing one. Each wish is checked against the version's parts and the filaments on offer, and keeps a copy of its filament, so a later delete loses nothing. A customer may send 10 an hour and 50 a day (`limited`, REST 429). With `PREVIEW_FEEDBACK_EMAIL` set the operator gets a mail in German (`backend/mail.ts`, the sign-in mail's SMTP settings). A failed mail is logged by its error code only and loses nothing. The web app lists it under its version; opening the model marks it seen, and the start page lists what is unseen. MCP and REST serve the same as `list_feedback` and `mark_feedback_seen`.
 
+## A customer's own address
+
+A link is 32 random characters at `/k/<token>`. The operator may put a name in its place (`setLinkName`, `backend/links.ts`: 3 to 31 characters, so never mistaken for a token, and none of the app's own addresses): the customer's pages are then at `/<name>`, which `proxy.ts` rewrites to `/k/<name>`. It is stored as the customer's link token, so the old link stops working and `customerByToken`, renewing and revoking treat it like any other. Such an address can be guessed; the web app and MCP say so before it is set.
+
 ## Messages and deleting a customer
 
 The operator keeps any number of message templates (`backend/messages.ts`, table `message_templates`: name, subject, text), edited in the settings and over MCP and REST. A customer's page has a dropdown of them; the picked one, with `{name}` (the first name) and `{link}` filled in (`fillMessage`), fills a subject and a text that can be edited for that one message, and WhatsApp and Mail open a draft with it. preview sends nothing and keeps nothing of it. Without templates the dropdown offers the app's wording in the customer's language (`components/copy`).

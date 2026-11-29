@@ -15,6 +15,7 @@ export {
   listCustomers,
   renewLink,
   revokeLink,
+  setLinkName,
   updateCustomer,
   type Customer,
   type Language,
@@ -35,6 +36,7 @@ export { createFilament, deleteFilament, filamentName, listFilaments, updateFila
 export { startSliceWorker } from "./slicer";
 export { addVersion, UPLOAD_TYPES, versionFile, type UploadedFile } from "./files";
 export { healthResponse } from "./health";
+export { customerPath, isLinkName } from "./links";
 export { log } from "./log";
 export { MCP_INSTRUCTIONS, mcpContext } from "./mcp";
 export { fillMessage } from "./messagefill";

@@ -19,6 +19,7 @@ import {
   updateMessageTemplate,
   updateFilament,
   revokeLink,
+  setLinkName,
   updateCustomer,
   updateModel,
   type Language,
@@ -104,6 +105,15 @@ export async function renewCustomerLink(id: string): Promise<Result> {
   if (!out.ok) return refused(t, out, t.admin.refused.other);
   refresh();
   return { ok: true, message: t.admin.customer.renewed };
+}
+
+export async function nameCustomerLink(_prev: Result | null, fd: FormData): Promise<Result> {
+  const t = await words();
+  if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
+  const out = setLinkName(runtime(), field(fd, "id"), field(fd, "name"));
+  if (!out.ok) return out.reason === "conflict" ? { ok: false, error: t.admin.customer.nameTaken } : refused(t, out, t.admin.customer.nameInvalid);
+  refresh();
+  return { ok: true, message: t.admin.customer.named };
 }
 
 export async function revokeCustomerLink(id: string): Promise<Result> {

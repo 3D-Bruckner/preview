@@ -6,7 +6,18 @@ import { fail, openApiDocument, type OpenApiInfo, type Op, type Reply } from "ne
 import { createApiToken, listApiTokens, revokeApiToken, type RestCaller } from "next-app-kit/tokens";
 import * as z from "zod";
 import { API_TOKEN_PREFIX } from "./accounts";
-import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, revokeLink, updateCustomer, type Customer, type Language } from "./customers";
+import {
+  createCustomer,
+  deleteCustomer,
+  getCustomer,
+  listCustomers,
+  renewLink,
+  revokeLink,
+  setLinkName,
+  updateCustomer,
+  type Customer,
+  type Language,
+} from "./customers";
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
@@ -27,6 +38,7 @@ import {
   messageJson,
   messagePatchSchema,
   messageSchema,
+  linkNameSchema,
   filamentInputSchema,
   filamentJson,
   filamentPatchSchema,
@@ -159,6 +171,19 @@ export const REST_OPS: Op<Runtime>[] = [
     ok: { status: 200, description: "The customer with the new link", schema: customerSchema },
     errors: [401, 403, 404],
     handle: ({ ctx, params }) => answer(renewLink(ctx, params.id!), 200, customerBody(ctx)),
+  },
+  {
+    method: "PATCH",
+    path: "/customers/{id}/link",
+    operationId: "setLinkName",
+    tool: "set_link_name",
+    summary: "Give the customer an address of your choice in place of their link; the old one stops working, and the new one can be guessed",
+    tag: "Customers",
+    params: CUSTOMER_ID,
+    body: linkNameSchema,
+    ok: { status: 200, description: "The customer, with the new link", schema: customerSchema },
+    errors: [400, 401, 403, 404, 409],
+    handle: ({ ctx, params, body }) => answer(setLinkName(ctx, params.id!, (body as { name: string }).name), 200, customerBody(ctx)),
   },
   {
     method: "DELETE",
