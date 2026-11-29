@@ -21,6 +21,7 @@ import {
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
+import { deleteVersion } from "./files";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
 import { createModel, listModels, updateModel } from "./models";
 import type { Outcome, Reason } from "./outcome";
@@ -38,6 +39,8 @@ import {
   messageJson,
   messagePatchSchema,
   messageSchema,
+  deletedVersion,
+  deletedVersionSchema,
   linkNameSchema,
   filamentInputSchema,
   filamentJson,
@@ -249,6 +252,18 @@ export const REST_OPS: Op<Runtime>[] = [
     ok: { status: 200, description: "The versions", schema: z.object({ versions: z.array(versionSchema) }) },
     errors: [401, 404],
     handle: ({ ctx, params }) => answer(listVersions(ctx, params.id!), 200, (v) => ({ versions: v.map(versionJson) })),
+  },
+  {
+    method: "DELETE",
+    path: "/versions/{id}",
+    operationId: "deleteVersion",
+    tool: "delete_version",
+    summary: "Delete a version for good, with its files, figures and feedback; its number is not used again",
+    tag: "Models",
+    params: { id: "The version's id" },
+    ok: { status: 200, description: "Which was deleted", schema: deletedVersionSchema },
+    errors: [401, 403, 404],
+    handle: ({ ctx, params }) => answer(deleteVersion(ctx, params.id!), 200, deletedVersion),
   },
   {
     method: "POST",

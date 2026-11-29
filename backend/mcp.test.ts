@@ -246,6 +246,12 @@ describe("filaments", () => {
   });
 });
 
+describe("delete_version", () => {
+  it("refuses an unknown version", async () => {
+    expect(await refusal("delete_version", { version_id: "nope" }, await owner())).toMatch(/No version/);
+  });
+});
+
 describe("a customer's own address", () => {
   it("set_link_name puts the page at /<name>, renew_link back at a secret link", async () => {
     const me = await owner();

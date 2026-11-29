@@ -5,6 +5,7 @@ export {
   Ban as RevokeIcon,
   CircleAlert as ProblemIcon,
   Copy as CopyIcon,
+  Download as DownloadIcon,
   Mail as MailIcon,
   MessageCircle as ChatIcon,
   MessageSquare as FeedbackIcon,

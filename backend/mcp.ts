@@ -10,6 +10,7 @@ import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, 
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
+import { deleteVersion } from "./files";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
 import { createModel, listModels, updateModel } from "./models";
 import type { Outcome } from "./outcome";
@@ -28,6 +29,8 @@ import {
   messageJson,
   messagePatchSchema,
   messageSchema,
+  deletedVersion,
+  deletedVersionSchema,
   linkNameSchema,
   filamentInputSchema,
   filamentJson,
@@ -252,6 +255,27 @@ export function mcpTools(rt: Runtime): Tool[] {
         return {
           versions: v.value.map(versionJson),
           guidance: [v.value.length === 0 ? `No versions yet. ${UPLOAD(modelId)}` : `The customer sees all ${v.value.length} on their link, the newest first.`],
+        };
+      },
+    }),
+    defineTool({
+      name: "delete_version",
+      description:
+        "Delete one version of a model for good, with its 3MF, picture, drawings, figures and feedback; it can't be undone. Ask the person first. The customer then sees the newest of the rest.",
+      input: z.object({ version_id: z.string().min(1).describe("The version's id (list_versions).") }),
+      output: deletedVersionSchema,
+      annotations: DELETE,
+      handle: async ({ version_id }) => {
+        const d = deleteVersion(rt, version_id);
+        if (!d.ok) return refused(d);
+        const left = listVersions(rt, d.value.modelId);
+        return {
+          ...deletedVersion(d.value),
+          guidance: [
+            left.ok && left.value.length > 0
+              ? `Deleted; the customer now sees version ${left.value[0]!.number}. The number ${d.value.number} is not used again.`
+              : "Deleted; it was the only version, so the customer doesn't see the model until one is uploaded.",
+          ],
         };
       },
     }),

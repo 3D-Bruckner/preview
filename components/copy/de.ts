@@ -105,6 +105,14 @@ export const de: Copy = {
       createdNoVersion: "Das Modell ist angelegt, aber seine erste Version kam nicht an. Versuch es auf seiner Seite noch einmal.",
     },
     model: {
+      download: "3MF herunterladen",
+      downloadVersion: (n: number) => `3MF herunterladen (Version ${n})`,
+      removeShort: "Löschen",
+      removeVersion: (n: number) => `Version ${n} löschen`,
+      removeTitle: (n: number) => `Version ${n} löschen?`,
+      removeConfirm: (n: number) =>
+        `Die 3MF, das Bild, die Zeichnungen${n === 0 ? "" : n === 1 ? " und 1 Rückmeldung" : ` und ${n} Rückmeldungen`} werden endgültig gelöscht. Die Nummer wird nicht wieder vergeben.`,
+      removeLast: "Es ist die einzige Version: Der Kunde sieht das Modell dann nicht mehr, bis du eine neue hochlädst.",
       back: (customer: string) => `Zurück zu ${customer}`,
       details: "Angaben",
       versions: "Versionen",

@@ -57,7 +57,7 @@ function store(from: string, to: string): void {
 const versionDir = (rt: Runtime, modelId: string, versionId: string): string => join(rt.config.dataDir, "files", modelId, versionId);
 
 /**
- * Adds the next version of a model (max + 1) with its files; refused wholly when any file is not what it should be. Without a `preview`
+ * Adds the next version of a model (a deleted one's number is not given again) with its files; refused wholly when any file is not what it should be. Without a `preview`
  * the 3MF's own picture is used (readThumbnail); a 3MF without one then needs a preview.
  */
 export async function addVersion(
@@ -105,8 +105,10 @@ export async function addVersion(
     else writeFileSync(join(dir, "preview.png"), ownPreview!, { mode: 0o600 });
     for (const d of drawings) store(d.path, join(dir, `${d.id}.${d.kind}`));
     const out = mutation(rt, (): Outcome<Version> => {
-      if (!rt.store.model(modelId)) return notFound(`No model ${modelId}.`);
-      const number = (rt.store.maxVersionNumber(modelId) ?? 0) + 1;
+      const model = rt.store.model(modelId);
+      if (!model) return notFound(`No model ${modelId}.`);
+      const number = model.last_version + 1;
+      rt.store.setLastVersion(modelId, number);
       const now = rt.clock().toISOString();
       const note = input.note?.trim() || null;
       rt.store.insertVersion({
@@ -139,6 +141,39 @@ export async function addVersion(
   } finally {
     if (!stored) rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * Deletes a version for good, with its drawings, figures, feedback and files; the customer then sees the newest of the rest. The files go
+ * once the rows are gone; a folder that can't be removed is logged, by its version's id, and no longer reachable.
+ */
+export function deleteVersion(rt: Runtime, id: string): Outcome<{ id: string; modelId: string; number: number }> {
+  const out = mutation(rt, (): Outcome<{ id: string; modelId: string; number: number }> => {
+    const v = rt.store.version(id);
+    if (!v) return notFound(`No version ${id}.`);
+    rt.store.deleteVersion(id);
+    return ok({ id, modelId: v.model_id, number: v.number });
+  });
+  if (!out.ok) return out;
+  try {
+    rmSync(versionDir(rt, out.value.modelId, id), { recursive: true, force: true });
+  } catch (e) {
+    rt.log.error({ version: id, code: (e as NodeJS.ErrnoException).code }, "a deleted version's files could not be removed");
+  }
+  return out;
+}
+
+/** What a version's 3MF is called when it is downloaded: its model's title and its number, without what a file name can't hold. */
+export function downloadName(rt: Runtime, versionId: string): string {
+  const v = rt.store.version(versionId);
+  const title = (v && rt.store.model(v.model_id)?.title) ?? "";
+  const safe =
+    title
+      .replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .replace(/^\.+/, "") || "model";
+  return `${safe} v${v?.number ?? 0}.3mf`;
 }
 
 /** Where a version's file is stored and its content type; not_found when the version, the drawing or the file is not there. */

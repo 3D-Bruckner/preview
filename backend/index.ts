@@ -34,7 +34,7 @@ export { resliceVersion } from "./figures";
 export { listFeedback, markFeedbackSeen, sendFeedback, unseenFeedback, type Feedback } from "./feedback";
 export { createFilament, deleteFilament, filamentName, listFilaments, updateFilament, type Filament } from "./filaments";
 export { startSliceWorker } from "./slicer";
-export { addVersion, UPLOAD_TYPES, versionFile, type UploadedFile } from "./files";
+export { addVersion, deleteVersion, downloadName, UPLOAD_TYPES, versionFile, type UploadedFile } from "./files";
 export { healthResponse } from "./health";
 export { customerPath, isLinkName } from "./links";
 export { log } from "./log";

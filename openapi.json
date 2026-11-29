@@ -757,6 +757,44 @@
         }
       }
     },
+    "/versions/{id}": {
+      "delete": {
+        "operationId": "deleteVersion",
+        "summary": "Delete a version for good, with its files, figures and feedback; its number is not used again",
+        "description": "The REST counterpart of the MCP tool `delete_version`.",
+        "tags": ["Models"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The version's id", "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "Which was deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1 },
+                    "model_id": { "type": "string", "minLength": 1 },
+                    "number": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+                  },
+                  "required": ["id", "model_id", "number"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
     "/versions/{id}/facts": {
       "post": {
         "operationId": "rereadFacts",

@@ -20,6 +20,8 @@ export interface ModelsTable {
   description: string | null;
   created_at: string;
   updated_at: string;
+  /** The highest version number it ever had; 0 before the first. */
+  last_version: number;
 }
 
 export interface VersionsTable {

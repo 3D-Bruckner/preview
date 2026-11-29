@@ -107,6 +107,14 @@ export const en = {
       createdNoVersion: "The model was created, but its first version didn't upload. Try again on its page.",
     },
     model: {
+      download: "Download 3MF",
+      downloadVersion: (n: number) => `Download 3MF (version ${n})`,
+      removeShort: "Delete",
+      removeVersion: (n: number) => `Delete version ${n}`,
+      removeTitle: (n: number) => `Delete version ${n}?`,
+      removeConfirm: (n: number) =>
+        `The 3MF, the picture, the drawings${n === 0 ? "" : n === 1 ? " and 1 piece of feedback" : ` and ${n} pieces of feedback`} will be deleted for good. The number is not used again.`,
+      removeLast: "It is the only version: the customer doesn't see the model any more until you upload a new one.",
       back: (customer: string) => `Back to ${customer}`,
       details: "Details",
       versions: "Versions",
