@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState, type ReactNode } from "react";
-import type { CustomerFilament, Facts, NamedFigures } from "@/backend/client";
+import { type CustomerFilament, type Facts, type NamedFigures, platesShown } from "@/backend/client";
 import { useCopy } from "@/components/CopyProvider";
 import { Dimensions } from "@/components/Dimensions";
 import { ModelViewer } from "@/components/ModelViewer";
@@ -87,7 +87,7 @@ export function ModelReview({
             onWhole={() => setFocused(NONE)}
           />
           <div className="grid items-start gap-4 sm:grid-cols-2">
-            <Dimensions size={size} scope={scope} />
+            <Dimensions size={size} scope={scope} plates={platesShown(facts, focused)} />
             <PrintFigures figures={figures} pending={printPending} facts={facts} volumes={volumes} />
           </div>
         </div>

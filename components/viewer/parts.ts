@@ -2,7 +2,7 @@
 // the root per build item, in order; in an object made of components (a Bambu project's) one child per component, in order; a mesh
 // object is a group of its meshes. So the facts' item list and component indices name each mesh's part, without a parser of our own.
 // What no part claims (a modifier, a negative part, a support blocker) is dropped.
-import { Loader, Mesh, MeshStandardMaterial, type Material, type MeshPhongMaterial, type Object3D } from "three";
+import { Box3, Loader, Mesh, MeshStandardMaterial, Vector3, type Material, type MeshPhongMaterial, type Object3D } from "three";
 import type { Facts, FactsPart } from "@/backend/client";
 import { forView, GREY } from "./colours";
 
@@ -71,4 +71,44 @@ export function tagParts(root: Object3D, facts: Facts): PartMesh[] {
   });
   for (const o of drop) o.removeFromParent();
   return out;
+}
+
+/**
+ * A Bambu project's plates moved close together: the file places them at the bed's spacing (five plates of an H2C span a metre), which
+ * leaves the parts small in the view. Each plate's items keep their places on it; the plates are laid in rows (plate 1 at the back
+ * left), a small gap apart. Runs on the loader's root before tagParts, while its children are still the build items in order, and before
+ * it is turned Y-up (the file is Z-up, y to the back). Build items on no plate are laid out as one more.
+ */
+export function packPlates(root: Object3D, facts: Facts): void {
+  if (facts.plates.length < 2) return;
+  const groups: Object3D[][] = facts.plates.map(() => []);
+  const loose: Object3D[] = [];
+  root.children.forEach((item, i) => {
+    const plate = facts.plates.findIndex((p) => p.objects.includes(facts.items[i] ?? ""));
+    (plate >= 0 ? groups[plate]! : loose).push(item);
+  });
+  const sets = [...groups, loose].filter((g) => g.length > 0);
+  if (sets.length < 2) return;
+  root.updateMatrixWorld(true);
+  const boxes = sets.map((g) => g.reduce((b, o) => b.expandByObject(o, true), new Box3()));
+  const sizes = boxes.map((b) => b.getSize(new Vector3()));
+  const gap = Math.max(...sizes.map((s) => Math.max(s.x, s.y))) * 0.1;
+  const columns = Math.ceil(Math.sqrt(sets.length));
+  let back = 0;
+  for (let start = 0; start < sets.length; start += columns) {
+    const row = sets.slice(start, start + columns).map((_, k) => start + k);
+    const depth = Math.max(...row.map((k) => sizes[k]!.y));
+    let x = 0;
+    for (const k of row) {
+      const centre = boxes[k]!.getCenter(new Vector3());
+      const dx = x - boxes[k]!.min.x;
+      const dy = -(back + depth / 2) - centre.y;
+      for (const o of sets[k]!) {
+        o.position.x += dx;
+        o.position.y += dy;
+      }
+      x += sizes[k]!.x + gap;
+    }
+    back += depth + gap;
+  }
 }

@@ -31,8 +31,10 @@ test("lists the parts with their filament; several parts are shown alone togethe
   await expect(rows.nth(1)).toContainText("Spule 1");
   await expect(rows.nth(1)).toContainText("PETG · #ffffff");
   await expect(rows.nth(2)).toContainText("Spule 2");
-  await expect(dims(page)).toContainText("ganzes Modell");
-  expect(await measured(page)).toEqual(["322 mm", "20 mm", "20 mm"]);
+  // Two plates: as a whole the parts have no size, and the view lays the plates close together, not a bed apart.
+  await expect(dims(page)).toContainText("auf 2 Platten");
+  await expect(dims(page)).toContainText("Teile einer Platte");
+  expect(await measured(page)).toEqual([]);
   await expect(page.locator("[data-focus-bar]")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Spule 1 zur Ansicht hinzufügen" }).click();
@@ -45,14 +47,15 @@ test("lists the parts with their filament; several parts are shown alone togethe
   await page.getByRole("button", { name: "Halter zur Ansicht hinzufügen" }).click();
   await expect(page.locator("[data-focus-bar]")).toContainText("Nur Halter + Spule 1");
   await expect(dims(page).getByRole("heading")).toContainText("Halter + Spule 1");
-  await expect.poll(() => measured(page)).toEqual(["310 mm", "20 mm", "20 mm"]);
+  // On different plates: together they have no size.
+  await expect(dims(page)).toContainText("Teile einer Platte");
+  expect(await measured(page)).toEqual([]);
 
   await out.click();
   await expect.poll(() => measured(page)).toEqual(["20 mm", "20 mm", "20 mm"]);
   await page.locator("[data-focus-bar]").getByRole("button", { name: "Ganzes Modell" }).click();
   await expect(page.locator("[data-focus-bar]")).toHaveCount(0);
-  await expect(dims(page)).toContainText("ganzes Modell");
-  await expect.poll(() => measured(page)).toEqual(["322 mm", "20 mm", "20 mm"]);
+  await expect(dims(page)).toContainText("auf 2 Platten");
 });
 
 test("the view's tools: the view cube, perspective or orthographic, the grid and fit", async ({ page }) => {

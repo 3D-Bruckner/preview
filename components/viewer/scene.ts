@@ -30,7 +30,7 @@ import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
 import type { Facts } from "@/backend/client";
 import { forView, MIN_LIGHTNESS } from "./colours";
 import { cubeTransform, type Vec } from "./cube";
-import { tagParts, type PartMesh } from "./parts";
+import { packPlates, tagParts, type PartMesh } from "./parts";
 
 /** The direction the view opens with and fit goes back to: from the front, a little from the right and above. */
 const ISO = new Vector3(0.8, 0.65, 1.4).normalize();
@@ -126,6 +126,7 @@ export async function fetchModel(src: string, signal: AbortSignal, onProgress: (
 function parse(data: ArrayBuffer, facts: Facts): { model: Object3D; parts: PartMesh[] } {
   const model = new ThreeMFLoader().parse(data);
   if (!model) throw new Error("3MF holds no mesh");
+  packPlates(model, facts);
   const parts = tagParts(model, facts);
   let meshes = 0;
   model.traverse((o) => void (o instanceof Mesh && meshes++));

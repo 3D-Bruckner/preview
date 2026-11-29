@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { strFromU8, strToU8, unzipSync, Zip, ZipDeflate, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { FactsError, readFacts } from "./index";
+import { platesShown } from "./types";
 
 const bytes = (name: string) => new Uint8Array(readFileSync(join(import.meta.dirname, "..", "fixtures", name)));
 const SPOOLBUDDY = "/root/3D-Bruckner/bambuddy-wiki/docs/assets/3d-models/SpoolBuddy.3mf";
@@ -38,9 +39,13 @@ function zerosZip(size: number): Uint8Array {
 describe("readFacts", () => {
   it("reads a Bambu project's parts split by filament, and its slots", () => {
     expect(readFacts(bytes("plates.3mf"))).toEqual({
-      reader: 2,
+      reader: 3,
       unit: 1,
       items: ["2", "4"],
+      plates: [
+        { name: "Halter", objects: ["2"] },
+        { name: null, objects: ["4"] },
+      ],
       slots: [
         { slot: 1, type: "PLA", color: "#00ae42" },
         { slot: 2, type: "PETG", color: "#ffffff" },
@@ -124,7 +129,8 @@ describe("readFacts", () => {
 
   it("gives a colourless file one colourless slot", () => {
     expect(readFacts(bytes("ramp.3mf"))).toEqual({
-      reader: 2,
+      reader: 3,
+      plates: [],
       figures: null,
       unit: 1,
       slots: [{ slot: 1, type: null, color: null }],
@@ -191,5 +197,31 @@ describe("readFacts", () => {
       }),
     );
     expect(f.parts.find((p) => p.key === "4:0")).toMatchObject({ slot: null, components: [0] });
+  });
+});
+
+describe("platesShown", () => {
+  const facts = readFacts(bytes("plates.3mf"));
+  const key = (object: string) => facts.parts.find((p) => p.object === object)!.key;
+
+  it("counts the plates of the whole model and of picked parts", () => {
+    expect(platesShown(facts, new Set())).toBe(2);
+    expect(platesShown(facts, new Set([key("2")]))).toBe(1);
+    expect(platesShown(facts, new Set([key("2"), key("4")]))).toBe(2);
+  });
+
+  it("leaves out a plate with nothing on it", () => {
+    expect(
+      platesShown(
+        {
+          ...facts,
+          plates: [
+            { name: null, objects: ["2", "4"] },
+            { name: null, objects: [] },
+          ],
+        },
+        new Set(),
+      ),
+    ).toBe(1);
   });
 });

@@ -2,7 +2,7 @@
 // per object which filament each of its parts prints in, and lists the slots in Metadata/project_settings.config (JSON); a plain 3MF
 // (OpenSCAD and other tools) gives one part per object, coloured by its base material or colour group. Odd metadata falls back to
 // what is known and never fails an upload; only a missing or too large root model does.
-import { READER, UNIT_MM, type Facts, type FactsFigures, type FactsFilament, type FactsPart, type FactsSlot } from "./types";
+import { READER, UNIT_MM, type Facts, type FactsFigures, type FactsFilament, type FactsPart, type FactsPlate, type FactsSlot } from "./types";
 import { scanTags, TagStream, type Tag } from "./xml";
 import { entries, FactsError, readEntry, scanEntry } from "./zip";
 
@@ -103,6 +103,25 @@ function readSettings(text: string): Map<string, SettingsObject> {
       if (part && extruder !== null) (part as SettingsPart).extruder = extruder;
       else if (!part && extruder !== null) (object as SettingsObject).extruder = extruder;
       else if (!part && t.attrs.key === "name") (object as SettingsObject).name = t.attrs.value || null;
+    }
+  });
+  return out;
+}
+
+/** Bambu's plates from model_settings.config: per `<plate>` its name and the objects its instances place. */
+function readPlates(text: string): FactsPlate[] {
+  const out: FactsPlate[] = [];
+  let plate: FactsPlate | null = null;
+  let instance = false;
+  scanTags(text, (t) => {
+    if (t.name === "plate") {
+      if (t.end) plate = null;
+      else if (!t.selfClosing) out.push((plate = { name: null, objects: [] }));
+    } else if (t.name === "model_instance") instance = !t.end && !t.selfClosing;
+    else if (plate && t.name === "metadata" && !t.end) {
+      const p = plate as FactsPlate;
+      if (instance && t.attrs.key === "object_id" && t.attrs.value && !p.objects.includes(t.attrs.value)) p.objects.push(t.attrs.value);
+      else if (!instance && t.attrs.key === "plater_name") p.name = t.attrs.value || null;
     }
   });
   return out;
@@ -244,7 +263,8 @@ export function readFacts(bytes: Uint8Array): Facts {
   const root = readRoot(bytes, all);
   const settings = text(readEntry(bytes, "Metadata/model_settings.config", CONFIG_MAX, all));
   const figures = readFigures(text(readEntry(bytes, "Metadata/slice_info.config", CONFIG_MAX, all)));
-  if (settings === null) return { reader: READER, unit: root.unit, items: root.items, ...plainParts(root), figures };
+  if (settings === null) return { reader: READER, unit: root.unit, items: root.items, ...plainParts(root), plates: [], figures };
   const slots = readSlots(text(readEntry(bytes, "Metadata/project_settings.config", CONFIG_MAX, all)));
-  return { reader: READER, unit: root.unit, items: root.items, parts: bambuParts(root, readSettings(settings), slots), slots, figures };
+  const parts = bambuParts(root, readSettings(settings), slots);
+  return { reader: READER, unit: root.unit, items: root.items, parts, slots, plates: readPlates(settings), figures };
 }

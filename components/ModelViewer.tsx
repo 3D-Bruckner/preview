@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import type { Facts } from "@/backend/client";
+import { type Facts, platesShown } from "@/backend/client";
 import { useCopy, useLocale } from "@/components/CopyProvider";
 import { formatMm } from "@/components/format";
 import { FitIcon, FocusIcon, FullscreenIcon, GridIcon, ProblemIcon, RemoveIcon } from "@/components/icons";
@@ -176,7 +176,9 @@ function Viewer({
     view.current?.setOrthographic(on);
     setOrthographic(on);
   };
-  const chip = size && size.x + size.y + size.z > 0 ? [size.x, size.y, size.z].map((v) => formatMm(v, lang)).join(" × ") : null;
+  // What lies on several plates has no one size (Dimensions says why).
+  const chip =
+    size && size.x + size.y + size.z > 0 && platesShown(facts, focused) <= 1 ? [size.x, size.y, size.z].map((v) => formatMm(v, lang)).join(" × ") : null;
   const canFullscreen = hydrated && document.fullscreenEnabled;
 
   return (
