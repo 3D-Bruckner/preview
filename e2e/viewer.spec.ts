@@ -30,7 +30,7 @@ test("around the model and its shadow the view is only the background: no edge o
   await expect(view).toHaveAttribute("data-rotating", "false", { timeout: 6_000 });
   // A plain white stage instead of the grid, so anything the view draws there shows.
   await view.evaluate((el) => Object.assign(el.parentElement!.style, { background: "#fff" }));
-  const png = (await view.screenshot()).toString("base64");
+  const png = (await view.screenshot({ style: "[data-view-tools] { visibility: hidden }" })).toString("base64");
   const marked = await page.evaluate(async (b64) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;
@@ -125,7 +125,8 @@ test("another version's 3MF replaces the view: one canvas, the new file", async 
   const newest = (await view.getAttribute("data-threemf"))!;
   expect((await look(page, view)).red).toBe(0);
 
-  await page.getByRole("region", { name: "Versionen" }).getByRole("link").nth(1).click();
+  await page.getByText("Version 2 ·", { exact: false }).first().click();
+  await page.getByRole("list", { name: "Versionen wählen" }).getByRole("link").nth(1).click();
   await expect(view).not.toHaveAttribute("data-threemf", newest);
   await expect(view).toHaveAttribute("data-state", "ready", MOVING);
   await expect(page.locator("canvas")).toHaveCount(1);

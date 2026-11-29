@@ -180,9 +180,9 @@ const PLATES: Facts = {
   ],
 };
 
-function openPlates(opts: { animate?: boolean; autoRotate?: boolean } = {}) {
+function openPlates(opts: { animate?: boolean; autoRotate?: boolean; onOrient?: (t: string) => void } = {}) {
   fake.build = plates;
-  const on = { ...callbacks(), onSize: vi.fn() };
+  const on = { ...callbacks(), onSize: vi.fn(), onOrient: opts.onOrient };
   const view = openView(mount(), new ArrayBuffer(0), PLATES, {
     autoRotate: opts.autoRotate ?? false,
     animate: opts.animate ?? false,
@@ -206,7 +206,7 @@ describe("the view's parts and camera", () => {
 
   it("focus shows only that part, measures it, and null shows everything again", () => {
     const { view, on } = openPlates();
-    view.focus("4:0");
+    view.focus(new Set(["4:0"]));
     expect(
       view
         .meshes()
@@ -220,9 +220,24 @@ describe("the view's parts and camera", () => {
     expect(view.meshes().every((m) => m.visible)).toBe(true);
   });
 
+  it("focus on several parts shows them together and measures them as one, and no parts shows everything", () => {
+    const { view } = openPlates();
+    view.focus(new Set(["4:0", "4:1"]));
+    const names = view
+      .meshes()
+      .filter((m) => m.visible)
+      .map((m) => m.name);
+    expect(new Set(names)).toEqual(new Set(["4:0", "4:1"]));
+    const both = view.size();
+    view.focus(new Set(["4:0"]));
+    expect(view.size().x).toBeLessThan(both.x + both.y + both.z);
+    view.focus(new Set());
+    expect(view.meshes().every((m) => m.visible)).toBe(true);
+  });
+
   it("frames the focused part: the camera looks at its centre", () => {
     const { view } = openPlates();
-    view.focus("4:1");
+    view.focus(new Set(["4:1"]));
     const target = fake.controls.target;
     const world = meshesOf(view, "4:1")[0]!;
     world.geometry.computeBoundingBox();
@@ -247,11 +262,30 @@ describe("the view's parts and camera", () => {
 
   it("looks from above on top, and stops the turntable", () => {
     const { view, on } = openPlates({ autoRotate: true });
-    view.setCamera("top");
+    view.setCamera([0, 1, 1e-4]);
     const camera = fake.controls.object;
     const d = camera.position.clone().sub(fake.controls.target);
     expect(d.y / d.length()).toBeGreaterThan(0.999);
     expect(on.onRotating).toHaveBeenLastCalledWith(false);
+  });
+
+  it("switches to an orthographic camera keeping the view's size, and back, and tells the view cube where it looks", () => {
+    const onOrient = vi.fn();
+    const { view } = openPlates({ onOrient });
+    fake.renderer.loop!(0);
+    expect(onOrient).toHaveBeenCalledWith(expect.stringMatching(/^matrix3d\(/));
+    const before = fake.controls.object.position.clone();
+    view.setOrthographic(true);
+    const ortho = fake.controls.object as import("three").OrthographicCamera;
+    expect(ortho.isOrthographicCamera).toBe(true);
+    expect(ortho.position.distanceTo(before)).toBe(0);
+    const d = ortho.position.distanceTo(fake.controls.target);
+    near(ortho.top, d * Math.tan((30 * Math.PI) / 360));
+    // Zoomed in twice as far, the perspective camera comes half as close.
+    ortho.zoom = 2;
+    view.setOrthographic(false);
+    expect((fake.controls.object as import("three").PerspectiveCamera).isPerspectiveCamera).toBe(true);
+    near(fake.controls.object.position.distanceTo(fake.controls.target), d / 2);
   });
 
   it("recolours a part in a picked filament, every placement, and null puts the file's colour back", () => {
@@ -264,10 +298,10 @@ describe("the view's parts and camera", () => {
     view.setColour("4:0", null);
     expect(colour("4:0")).toEqual(["ffffff"]);
     // A highlight on a recoloured part still lights it up, and clears back to the picked colour.
-    view.setColour("2:0", "#123456");
+    view.setColour("2:0", "#3b6fa0");
     view.highlight("2:0");
     view.highlight(null);
-    expect(colour("2:0")).toEqual(["123456"]);
+    expect(colour("2:0")).toEqual(["3b6fa0"]);
   });
 
   it("highlights a part's meshes in the accent, and null clears it", () => {
@@ -283,12 +317,12 @@ describe("the view's parts and camera", () => {
   it("moves the camera over a few frames, or at once for a visitor who turned motion off", () => {
     const still = openPlates({ animate: false });
     const before = fake.controls.target.clone();
-    still.view.focus("4:0");
+    still.view.focus(new Set(["4:0"]));
     expect(fake.controls.target.distanceTo(before)).toBeGreaterThan(1);
 
     const moving = openPlates({ animate: true });
     const from = fake.controls.target.clone();
-    moving.view.focus("4:0");
+    moving.view.focus(new Set(["4:0"]));
     expect(fake.controls.target.distanceTo(from)).toBe(0);
     fake.renderer.loop!(1000);
     fake.renderer.loop!(1150);

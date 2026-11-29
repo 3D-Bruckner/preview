@@ -94,3 +94,18 @@ describe("tagParts", () => {
     expect(root.children).toHaveLength(1);
   });
 });
+
+describe("forView", () => {
+  it("lifts black and near-black to a shade the light can show, and leaves other colours alone", async () => {
+    const { forView, MIN_LIGHTNESS } = await import("./colours");
+    const l = (hex: string) => {
+      const hsl = { h: 0, s: 0, l: 0 };
+      forView(hex).getHSL(hsl);
+      return hsl.l;
+    };
+    expect(l("#000000")).toBeCloseTo(MIN_LIGHTNESS, 5);
+    expect(l("#101418")).toBeCloseTo(MIN_LIGHTNESS, 5);
+    expect(forView("#d62828").getHexString()).toBe("d62828");
+    expect(forView("#ffffff").getHexString()).toBe("ffffff");
+  });
+});

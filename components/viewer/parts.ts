@@ -4,7 +4,7 @@
 // What no part claims (a modifier, a negative part, a support blocker) is dropped.
 import { Loader, Mesh, MeshStandardMaterial, type Material, type MeshPhongMaterial, type Object3D } from "three";
 import type { Facts, FactsPart } from "@/backend/client";
-import { GREY } from "./colours";
+import { forView, GREY } from "./colours";
 
 export type PartMesh = { key: string; mesh: Mesh };
 
@@ -16,7 +16,7 @@ export function plastic(m: Material): MeshStandardMaterial {
   if (m.name === Loader.DEFAULT_MATERIAL_NAME && !from.vertexColors) return new MeshStandardMaterial({ color: GREY, ...matte, roughness: 0.6 });
   return new MeshStandardMaterial({
     name: from.name,
-    color: from.color,
+    color: forView(from.color),
     map: from.map ?? null,
     vertexColors: from.vertexColors,
     transparent: from.transparent,
@@ -28,7 +28,7 @@ export function plastic(m: Material): MeshStandardMaterial {
 /** The mesh's new material; the loader's is given back (disposing one a clone shares again is harmless). */
 function material(m: Material, part: FactsPart | null, facts: Facts): MeshStandardMaterial {
   const colour = part?.slot ? facts.slots[part.slot - 1]?.color : null;
-  const out = colour && !(m as MeshPhongMaterial).vertexColors ? new MeshStandardMaterial({ color: colour, ...matte }) : plastic(m);
+  const out = colour && !(m as MeshPhongMaterial).vertexColors ? new MeshStandardMaterial({ color: forView(colour), ...matte }) : plastic(m);
   m.dispose();
   return out;
 }

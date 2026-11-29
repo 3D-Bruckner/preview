@@ -11,6 +11,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   NeutralToneMapping,
+  OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
@@ -27,27 +28,26 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
 import type { Facts } from "@/backend/client";
+import { forView, MIN_LIGHTNESS } from "./colours";
+import { cubeTransform, type Vec } from "./cube";
 import { tagParts, type PartMesh } from "./parts";
 
-/** The four directions the toolbar offers; iso is the one the view opens with. */
-export type CameraDirection = "iso" | "top" | "front" | "side";
-const DIRECTIONS: Record<CameraDirection, Vector3> = {
-  iso: new Vector3(0.8, 0.65, 1.4).normalize(),
-  top: new Vector3(0, 1, 0.0001).normalize(),
-  front: new Vector3(0, 0, 1),
-  side: new Vector3(1, 0, 0),
-};
+/** The direction the view opens with and fit goes back to: from the front, a little from the right and above. */
+const ISO = new Vector3(0.8, 0.65, 1.4).normalize();
 /** Width, depth and height in mm, in the 3MF's axes (x, y, z; z up). */
 export type Size = { x: number; y: number; z: number };
 const MOVE_MS = 300;
 
 export interface View {
-  /** Iso, framing what is shown (the focused part, or the whole model). */
+  /** Iso, framing what is shown (the focused parts, or the whole model). */
   fit(): void;
-  /** Looks from that direction at what is shown; stops the turntable. */
-  setCamera(dir: CameraDirection): void;
-  /** Shows only that part, framed (null: everything, framed). */
-  focus(key: string | null): void;
+  /** Looks from that direction (a unit vector from what is shown to the camera, in the scene's axes: y up, z to the front) at what is
+   * shown; stops the turntable. */
+  setCamera(dir: Vec): void;
+  /** Orthographic (parallel lines stay parallel, sizes don't shrink with distance) or perspective; the view keeps its framing. */
+  setOrthographic(on: boolean): void;
+  /** Shows only these parts, framed (null or none: everything, framed). */
+  focus(keys: ReadonlySet<string> | null): void;
   /** Hides these parts (every placement); the framing stays. */
   setHidden(keys: ReadonlySet<string>): void;
   /** Lights that part up in the accent (null: none). */
@@ -147,8 +147,14 @@ export interface ViewOptions {
   accent?: string;
   /** What is shown changed size (at the start, and after focus and setHidden). */
   onSize?: (size: Size) => void;
+  /** The least lightness to draw a filament at (forView); more on a dark page. Default MIN_LIGHTNESS. */
+  minLightness?: number;
+  /** Each part's volume (by its key, in the file's units cubed: only the ratios count), once, after the model is read: the Druck card shares a slot's grams by it. */
+  onVolumes?: (volumes: ReadonlyMap<string, number>) => void;
   /** The visitor turned or zoomed the view themselves (the toolbar's direction no longer holds). */
   onUserMove?: () => void;
+  /** The view cube's CSS transform (cube.ts), each time the camera turned. */
+  onOrient?: (transform: string) => void;
 }
 
 export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, options: ViewOptions): View {
@@ -207,12 +213,16 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
   // Framed from the front, a little from the right and above; far enough that the sphere fits the narrower of the two angles with room
   // around it (and the reset button clear of it). The sun is front-left, so the shadow falls back-right, where the camera sees it.
   const aspect = mount.clientWidth / Math.max(mount.clientHeight, 1) || 1;
-  const camera = new PerspectiveCamera(FOV, aspect, r / 100, r * 100);
+  const perspective = new PerspectiveCamera(FOV, aspect, r / 100, r * 100);
+  // Orthographic: its frustum is what the perspective camera sees at the target's distance (syncOrthographic), so switching keeps the
+  // model's size on screen; zooming changes its zoom, not its distance.
+  const orthographic = new OrthographicCamera(-1, 1, 1, -1, r / 100, r * 100);
+  let camera: PerspectiveCamera | OrthographicCamera = perspective;
   const vertical = (FOV * Math.PI) / 360;
   /** How far the camera stands for a sphere of radius `radius` to fit the narrower of the two angles, with room around it. */
-  const standOff = (radius: number) => (radius / Math.sin(Math.min(vertical, Math.atan(Math.tan(vertical) * camera.aspect)))) * 1.4;
+  const standOff = (radius: number) => (radius / Math.sin(Math.min(vertical, Math.atan(Math.tan(vertical) * perspective.aspect)))) * 1.4;
   const distance = standOff(r);
-  camera.position.copy(sphere.center).add(DIRECTIONS.iso.clone().multiplyScalar(distance));
+  camera.position.copy(sphere.center).add(ISO.clone().multiplyScalar(distance));
 
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(sphere.center);
@@ -220,6 +230,9 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
   controls.dampingFactor = 0.08;
   controls.minDistance = r * 1.2;
   controls.maxDistance = distance * 3;
+  // The orthographic camera zooms instead of coming closer: as far out and in as the perspective one goes.
+  controls.minZoom = 1 / 3;
+  controls.maxZoom = distance / (r * 1.2);
   controls.autoRotate = options.autoRotate;
   controls.autoRotateSpeed = TURNTABLE_SPEED;
   controls.update(0);
@@ -249,8 +262,8 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
     const h = mount.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    perspective.aspect = w / h;
+    perspective.updateProjectionMatrix();
     dirty = true;
   };
   resize();
@@ -259,10 +272,25 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
 
   const meshes: Mesh[] = [];
   model.traverse((o) => void (o instanceof Mesh && meshes.push(o)));
-  const keyed = (key: string) => parts.filter((p) => p.key === key).map((p) => p.mesh);
-  let focused: string | null = null;
+  const min = options.minLightness ?? MIN_LIGHTNESS;
+  // parts.ts lifted the colours to MIN_LIGHTNESS; a dark page asks for more.
+  if (min > MIN_LIGHTNESS)
+    for (const m of meshes)
+      for (const mat of [m.material].flat() as MeshStandardMaterial[]) if (!mat.map && !mat.vertexColors) mat.color.copy(forView(mat.color, min));
+  if (options.onVolumes) {
+    const volumes = new Map<string, number>();
+    for (const m of meshes) if (m.name) volumes.set(m.name, (volumes.get(m.name) ?? 0) + volumeOf(m));
+    options.onVolumes(volumes);
+  }
+  const keyed = (keys: ReadonlySet<string>) => parts.filter((p) => keys.has(p.key)).map((p) => p.mesh);
+  let focused: ReadonlySet<string> | null = null;
   let hidden: ReadonlySet<string> = new Set();
-  let move: { from: Vector3; fromTarget: Vector3; to: Vector3; toTarget: Vector3; start: number | null } | null = null;
+  let move: { from: Vector3; fromTarget: Vector3; to: Vector3; toTarget: Vector3; fromZoom: number; start: number | null } | null = null;
+  const syncOrthographic = () => {
+    const h = orthographic.position.distanceTo(controls.target) * Math.tan(vertical);
+    Object.assign(orthographic, { top: h, bottom: -h, left: -h * perspective.aspect, right: h * perspective.aspect });
+    orthographic.updateProjectionMatrix();
+  };
 
   const boxOf = (list: readonly Mesh[]) => {
     const b = new Box3();
@@ -284,12 +312,16 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
     const s = b.getBoundingSphere(new Sphere());
     const radius = Math.max(s.radius, 1e-3);
     const to = s.center.clone().add(dir.clone().multiplyScalar(standOff(radius)));
-    camera.near = Math.min(radius, r) / 100;
-    camera.updateProjectionMatrix();
+    for (const c of [perspective, orthographic]) {
+      c.near = Math.min(radius, r) / 100;
+      c.updateProjectionMatrix();
+    }
     controls.minDistance = radius * 1.2;
-    if (animate) move = { from: camera.position.clone(), fromTarget: controls.target.clone(), to, toTarget: s.center, start: null };
+    const fromZoom = orthographic.zoom;
+    if (animate) move = { from: camera.position.clone(), fromTarget: controls.target.clone(), to, toTarget: s.center, fromZoom, start: null };
     else {
       move = null;
+      orthographic.zoom = 1;
       camera.position.copy(to);
       controls.target.copy(s.center);
       controls.update();
@@ -298,7 +330,7 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
   };
   const currentDirection = () => camera.position.clone().sub(controls.target).normalize();
   const shown = () => {
-    for (const m of meshes) m.visible = !hidden.has(m.name) && (focused === null || m.name === focused);
+    for (const m of meshes) m.visible = !hidden.has(m.name) && (focused === null || focused.has(m.name));
     renderer.shadowMap.needsUpdate = true;
     dirty = true;
     options.onSize?.(size());
@@ -317,6 +349,7 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
         const e = k * k * (3 - 2 * k);
         camera.position.lerpVectors(move.from, move.to, e);
         controls.target.lerpVectors(move.fromTarget, move.toTarget, e);
+        orthographic.zoom = move.fromZoom + (1 - move.fromZoom) * e;
         if (k === 1) move = null;
         dirty = true;
       }
@@ -327,6 +360,9 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
       controls.update(dt);
       if (!dirty) return;
       dirty = false;
+      if (camera === orthographic) syncOrthographic();
+      camera.updateMatrixWorld();
+      options.onOrient?.(cubeTransform(camera.matrixWorldInverse.elements));
       renderer.render(scene, camera);
       if (first) {
         first = false;
@@ -351,15 +387,34 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
     fit() {
       takeOver();
       settle();
-      look(DIRECTIONS.iso);
+      look(ISO);
     },
     setCamera(dir) {
       takeOver();
       settle();
-      look(DIRECTIONS[dir]);
+      look(new Vector3(...dir).normalize());
     },
-    focus(key) {
-      focused = key;
+    setOrthographic(on) {
+      if ((camera === orthographic) === on) return;
+      settle();
+      const offset = camera.position.clone().sub(controls.target);
+      if (on) {
+        orthographic.position.copy(camera.position);
+        orthographic.zoom = 1;
+        camera = orthographic;
+      } else {
+        // The perspective camera stands where it sees the model as large as the zoomed orthographic one did.
+        perspective.position.copy(controls.target).add(offset.divideScalar(orthographic.zoom));
+        camera = perspective;
+      }
+      camera.up.set(0, 1, 0);
+      (controls as { object: PerspectiveCamera | OrthographicCamera }).object = camera;
+      if (on) syncOrthographic();
+      controls.update();
+      dirty = true;
+    },
+    focus(keys) {
+      focused = keys && keys.size > 0 ? keys : null;
       takeOver();
       settle();
       shown();
@@ -384,7 +439,7 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
             mat.map = own.map;
             mat.vertexColors = own.vertexColors;
           } else {
-            mat.color.set(hex);
+            mat.color.copy(forView(hex, min));
             mat.map = null;
             mat.vertexColors = false;
           }
@@ -441,4 +496,60 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
       canvas.remove();
     },
   };
+}
+
+const a = new Vector3();
+const b = new Vector3();
+const c = new Vector3();
+/** A closed mesh's volume in the file's units cubed, in world space (its scale and its parents' count): the sum of the signed tetrahedra
+ * from the origin to each triangle. An open or inside-out mesh gives a rough figure, which is all a share of grams needs. */
+export function volumeOf(mesh: Mesh): number {
+  const pos = mesh.geometry.getAttribute("position");
+  if (!pos) return 0;
+  const index = mesh.geometry.getIndex();
+  const n = index ? index.count : pos.count;
+  const at = (i: number) => (index ? index.getX(i) : i);
+  let sum = 0;
+  for (let i = 0; i + 2 < n; i += 3) {
+    a.fromBufferAttribute(pos, at(i)).applyMatrix4(mesh.matrixWorld);
+    b.fromBufferAttribute(pos, at(i + 1)).applyMatrix4(mesh.matrixWorld);
+    c.fromBufferAttribute(pos, at(i + 2)).applyMatrix4(mesh.matrixWorld);
+    sum += a.dot(b.cross(c));
+  }
+  return Math.abs(sum / 6);
+}
+
+/**
+ * A picture of the whole model as the view first shows it (from the front, a little from the right and above), as a PNG with a clear
+ * background: the upload form's preview for a 3MF that brings no picture of its own. Drawn off screen at `width` × `height`.
+ */
+export function pictureOf(data: ArrayBuffer, facts: Facts, width = 960, height = 720): Promise<Blob> {
+  const mount = document.createElement("div");
+  Object.assign(mount.style, { position: "fixed", left: "-10000px", top: "0", width: `${width}px`, height: `${height}px` });
+  document.body.appendChild(mount);
+  return new Promise<Blob>((resolve, reject) => {
+    let view: View | undefined;
+    const done = (fn: () => void) => {
+      queueMicrotask(() => {
+        view?.dispose();
+        mount.remove();
+      });
+      fn();
+    };
+    try {
+      view = openView(mount, data, facts, {
+        autoRotate: false,
+        animate: false,
+        onRotating: () => {},
+        onError: (e) => done(() => reject(e instanceof Error ? e : new Error(String(e)))),
+        // Read in the frame it was drawn in: the drawing buffer is cleared once the browser has shown it.
+        onFirstFrame: () => {
+          const canvas = mount.querySelector("canvas")!;
+          canvas.toBlob((blob) => done(() => (blob ? resolve(blob) : reject(new Error("no picture")))), "image/png");
+        },
+      });
+    } catch (e) {
+      done(() => reject(e instanceof Error ? e : new Error(String(e))));
+    }
+  });
 }

@@ -17,6 +17,10 @@
   --on-accent: #ffffff;
   --danger: #b42318;
   --success: #1f7a4d;
+  /* Behind a version's picture: light in both themes, as a slicer draws it (black parts on a light plate). */
+  --picture: #eceef1;
+  /* The least lightness the 3D view draws a filament at (components/viewer/colours.ts): black plastic shows its shape. */
+  --view-min-lightness: 0.16;
 }
 /* Dark: when the theme switch says so (data-theme="dark" on <html>, app/[lang]/layout.tsx), or when it says auto (no attribute) and
    the system asks for dark. Light is the default above, and data-theme="light" keeps it on a dark system. */
@@ -33,6 +37,8 @@
   --on-accent: #0f1115;
   --danger: #ff8a7a;
   --success: #5fd39a;
+  --picture: #c9ccd3;
+  --view-min-lightness: 0.3;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -48,6 +54,8 @@
     --on-accent: #0f1115;
     --danger: #ff8a7a;
     --success: #5fd39a;
+    --picture: #c9ccd3;
+    --view-min-lightness: 0.3;
   }
 }
 
@@ -63,6 +71,7 @@
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  --color-picture: var(--picture);
   /* Hanken Grotesk for text, Archivo for headings, self-hosted (app/[lang]/layout.tsx): a page makes no request to another site. */
   --font-sans: "Hanken Grotesk Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Archivo Variable", system-ui, sans-serif;

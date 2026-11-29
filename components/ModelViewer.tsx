@@ -3,9 +3,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Facts } from "@/backend/client";
 import { useCopy, useLocale } from "@/components/CopyProvider";
 import { formatMm } from "@/components/format";
-import { FitIcon, FullscreenIcon, GridIcon, ProblemIcon } from "@/components/icons";
+import { FitIcon, FocusIcon, FullscreenIcon, GridIcon, ProblemIcon, RemoveIcon } from "@/components/icons";
 import { useHydrated } from "@/components/useHydrated";
-import type { CameraDirection, Size, View } from "@/components/viewer/scene";
+import { ViewCube } from "@/components/ViewCube";
+import type { Size, View } from "@/components/viewer/scene";
 
 type State = "loading" | "ready" | "error";
 
@@ -13,8 +14,11 @@ type Props = {
   src: string;
   label: string;
   facts: Facts;
-  /** The part shown alone (null: all), the hidden ones and the one to light up: ModelReview's state. */
-  focused?: string | null;
+  /** The parts shown alone (none: all), the hidden ones and the one to light up: ModelReview's state. */
+  focused?: ReadonlySet<string>;
+  /** What the focus bar over the view calls the parts shown alone ("Box + Deckel"), and how it goes back to the whole model. */
+  focusLabel?: string | null;
+  onWhole?: () => void;
   hidden?: ReadonlySet<string>;
   hovered?: string | null;
   /** The filament colour picked per part (#rrggbb, by part key); a part not in it shows the file's colour. */
@@ -22,6 +26,8 @@ type Props = {
   /** What is shown, measured (for the chip), and where the view reports it. */
   size?: Size | null;
   onSize?: (size: Size) => void;
+  /** Each part's volume, once the 3MF is read (for the Druck card's shares). */
+  onVolumes?: (volumes: ReadonlyMap<string, number>) => void;
 };
 
 const NONE: ReadonlySet<string> = new Set();
@@ -31,15 +37,27 @@ const NO_COLOURS: ReadonlyMap<string, string> = new Map();
 function paint(view: View, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>) {
   for (const key of new Set([...before.keys(), ...after.keys()])) if (before.get(key) !== after.get(key)) view.setColour(key, after.get(key) ?? null);
 }
-const DIRECTIONS: CameraDirection[] = ["iso", "top", "front", "side"];
+/**
+ * A CSS colour as #rrggbb, which three can read: the dark theme's accent is a color-mix(), which three can't. A 1 × 1 canvas paints it
+ * and reads the pixel back. Undefined for an empty value or where there is no canvas.
+ */
+function resolveColour(css: string): string | undefined {
+  if (!css) return undefined;
+  const g = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  if (!g) return undefined;
+  g.fillStyle = css;
+  g.fillRect(0, 0, 1, 1);
+  const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
+  return `#${[r!, gr!, b!].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
 const tool =
   "inline-flex h-[30px] items-center justify-center rounded-[4px] text-sm hover:bg-surface aria-pressed:bg-surface aria-pressed:shadow-[inset_0_0_0_1px_var(--border)]";
 const bar = "pointer-events-auto inline-flex gap-0.5 rounded-md border border-border bg-paper p-[3px]";
 
 /**
  * The 3D view of a model's 3MF (`src`, the customer's own file route), named `label` for a screen reader, its meshes tagged with the
- * version's parts (`facts`). Turned by touch, mouse or keyboard; over it the view's tools (four directions, fit, grid, full screen) and
- * the measurements. It opens with a short turntable (a partial turn, then still; stopped by any touch, none for a visitor who turned
+ * version's parts (`facts`). Turned by touch, mouse or keyboard; over it the view's tools (perspective or orthographic, fit, grid, full
+ * screen), the measurements and the view cube. It opens with a short turntable (a partial turn, then still; stopped by any touch, none for a visitor who turned
  * motion off). three loads only once the page runs. `data-state` and `data-rotating` on the view say what it is doing.
  */
 export function ModelViewer(props: Props) {
@@ -47,7 +65,20 @@ export function ModelViewer(props: Props) {
   return <Viewer key={props.src} {...props} />;
 }
 
-function Viewer({ src, label, facts, focused = null, hidden = NONE, hovered = null, colours = NO_COLOURS, size = null, onSize }: Props) {
+function Viewer({
+  src,
+  label,
+  facts,
+  focused = NONE,
+  hidden = NONE,
+  hovered = null,
+  colours = NO_COLOURS,
+  size = null,
+  onSize,
+  onVolumes,
+  focusLabel = null,
+  onWhole,
+}: Props) {
   const t = useCopy().customer;
   const lang = useLocale();
   const hydrated = useHydrated();
@@ -58,12 +89,13 @@ function Viewer({ src, label, facts, focused = null, hidden = NONE, hovered = nu
   const [state, setState] = useState<State>("loading");
   const [progress, setProgress] = useState<number | null>(null);
   const [rotating, setRotating] = useState(false);
-  const [direction, setDirection] = useState<CameraDirection | null>("iso");
+  const [orthographic, setOrthographic] = useState(false);
+  const cube = useRef<HTMLDivElement>(null);
   const [grid, setGrid] = useState(true);
   // What the view must show once it opens, when the visitor picked it while the 3MF was still loading.
-  const picked = useRef({ focused, hidden, hovered, colours, onSize });
+  const picked = useRef({ focused, hidden, hovered, colours, onSize, onVolumes });
   useEffect(() => {
-    picked.current = { focused, hidden, hovered, colours, onSize };
+    picked.current = { focused, hidden, hovered, colours, onSize, onVolumes };
   });
   // The colours the view shows now, to paint only what changed.
   const painted = useRef<ReadonlyMap<string, string>>(NO_COLOURS);
@@ -81,17 +113,21 @@ function Viewer({ src, label, facts, focused = null, hidden = NONE, hovered = nu
         opened = openView(el, data, facts, {
           autoRotate: !motion.matches,
           animate: !motion.matches,
-          accent: getComputedStyle(el).getPropertyValue("--accent").trim() || undefined,
+          accent: resolveColour(getComputedStyle(el).getPropertyValue("--accent").trim()),
+          minLightness: Number(getComputedStyle(el).getPropertyValue("--view-min-lightness")) || undefined,
           onFirstFrame: () => setState("ready"),
           onRotating: setRotating,
           onError: () => setState("error"),
           onSize: (s) => picked.current.onSize?.(s),
-          onUserMove: () => setDirection(null),
+          onVolumes: (v) => picked.current.onVolumes?.(v),
+          onOrient: (transform) => {
+            if (cube.current) cube.current.style.transform = transform;
+          },
         });
         view.current = opened;
         const now = picked.current;
         if (now.hidden.size) opened.setHidden(now.hidden);
-        if (now.focused) opened.focus(now.focused);
+        if (now.focused.size) opened.focus(now.focused);
         if (now.hovered) opened.highlight(now.hovered);
         paint(opened, NO_COLOURS, now.colours);
         painted.current = now.colours;
@@ -121,9 +157,9 @@ function Viewer({ src, label, facts, focused = null, hidden = NONE, hovered = nu
   }, [colours]);
 
   const ready = state === "ready";
-  const turn = (dir: CameraDirection) => {
-    view.current?.setCamera(dir);
-    setDirection(dir);
+  const project = (on: boolean) => {
+    view.current?.setOrthographic(on);
+    setOrthographic(on);
   };
   const chip = size && size.x + size.y + size.z > 0 ? [size.x, size.y, size.z].map((v) => formatMm(v, lang)).join(" × ") : null;
   const canFullscreen = hydrated && document.fullscreenEnabled;
@@ -169,19 +205,38 @@ function Viewer({ src, label, facts, focused = null, hidden = NONE, hovered = nu
             <span>{t.viewerError}</span>
           </div>
         )}
+        {state !== "error" && focused.size > 0 && focusLabel && (
+          <div
+            data-focus-bar
+            className="pointer-events-auto absolute inset-x-3 bottom-3 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full bg-ink py-1 pr-1 pl-3 text-sm text-paper shadow-md"
+          >
+            <FocusIcon aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 truncate">
+              {t.focusBar.only} <b className="font-semibold">{focusLabel}</b>
+            </span>
+            <button
+              type="button"
+              onClick={onWhole}
+              className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full bg-paper/15 px-3 font-semibold whitespace-nowrap hover:bg-paper/25"
+            >
+              {t.focusBar.whole}
+              <RemoveIcon aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
+        )}
         {state !== "error" && (
-          <div data-view-tools className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start gap-2">
-            <div role="group" aria-label={t.view.label} className={bar}>
-              {DIRECTIONS.map((d) => (
+          <div data-view-tools className="pointer-events-none absolute top-3 right-[104px] left-3 flex flex-wrap items-start gap-2">
+            <div role="group" aria-label={t.view.projection} className={bar}>
+              {([false, true] as const).map((on) => (
                 <button
-                  key={d}
+                  key={String(on)}
                   type="button"
                   disabled={!ready}
-                  aria-pressed={direction === d}
-                  onClick={() => turn(d)}
+                  aria-pressed={orthographic === on}
+                  onClick={() => project(on)}
                   className={`${tool} px-2.5 text-muted aria-pressed:font-semibold aria-pressed:text-ink disabled:opacity-50`}
                 >
-                  {t.view[d]}
+                  {on ? t.view.orthographic : t.view.perspective}
                 </button>
               ))}
             </div>
@@ -191,10 +246,7 @@ function Viewer({ src, label, facts, focused = null, hidden = NONE, hovered = nu
                 disabled={!ready}
                 aria-label={t.view.fit}
                 title={t.view.fit}
-                onClick={() => {
-                  view.current?.fit();
-                  setDirection("iso");
-                }}
+                onClick={() => view.current?.fit()}
                 className={`${tool} w-8 disabled:opacity-50`}
               >
                 <FitIcon aria-hidden="true" className="size-4" />
@@ -228,6 +280,11 @@ function Viewer({ src, label, facts, focused = null, hidden = NONE, hovered = nu
             >
               <b className="font-semibold text-ink">{chip}</b> {t.dims.mm}
             </div>
+          </div>
+        )}
+        {state !== "error" && (
+          <div data-view-tools className="pointer-events-none absolute top-1 right-1">
+            <ViewCube cubeRef={cube} disabled={!ready} onPick={(dir) => view.current?.setCamera(dir)} />
           </div>
         )}
       </div>
