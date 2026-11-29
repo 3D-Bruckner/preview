@@ -1,6 +1,6 @@
 // The 3D view's scene, in the browser only: ModelViewer imports this module (and three with it) lazily, once the page runs, so a page
 // without a model never loads it. A 3MF from OpenSCAD or a slicer is Z-up and in millimetres; it is turned Y-up, set on the ground and
-// framed by its bounding sphere, so its units don't matter. Each mesh is tagged with its part of the version's facts and coloured by its
+// framed by its box swept around, so its units don't matter. Each mesh is tagged with its part of the version's facts and coloured by its
 // filament (parts.ts); a part the facts give no colour keeps the loader's (basematerials, colorgroups), else a neutral light grey. Nothing here needs eval, a worker or a blob: URL, so the page's CSP
 // has nothing to allow.
 import {
@@ -31,6 +31,9 @@ import type { Facts } from "@/backend/client";
 import { forView, MIN_LIGHTNESS } from "./colours";
 import { cubeTransform, type Vec } from "./cube";
 import { packPlates, tagParts, type PartMesh } from "./parts";
+
+/** The room left around what is framed: 1 would touch the view's edges. */
+const ROOM = 1.3;
 
 /** The direction the view opens with and fit goes back to: from the front, a little from the right and above. */
 const ISO = new Vector3(0.8, 0.65, 1.4).normalize();
@@ -213,7 +216,7 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
   canvas.style.height = "100%";
   mount.appendChild(canvas);
 
-  // Framed from the front, a little from the right and above; far enough that the sphere fits the narrower of the two angles with room
+  // Framed from the front, a little from the right and above; far enough that it fits both angles with room
   // around it (and the reset button clear of it). The sun is front-left, so the shadow falls back-right, where the camera sees it.
   const aspect = mount.clientWidth / Math.max(mount.clientHeight, 1) || 1;
   const perspective = new PerspectiveCamera(FOV, aspect, r / 100, r * 100);
@@ -222,9 +225,31 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
   const orthographic = new OrthographicCamera(-1, 1, 1, -1, r / 100, r * 100);
   let camera: PerspectiveCamera | OrthographicCamera = perspective;
   const vertical = (FOV * Math.PI) / 360;
-  /** How far the camera stands for a sphere of radius `radius` to fit the narrower of the two angles, with room around it. */
-  const standOff = (radius: number) => (radius / Math.sin(Math.min(vertical, Math.atan(Math.tan(vertical) * perspective.aspect)))) * 1.4;
-  const distance = standOff(r);
+  /**
+   * How far the camera stands towards `dir` for what is in `b` to fit both angles, with room around it, however it is turned about the
+   * vertical axis (the turntable): the box swept around, not its sphere, which leaves a flat, wide model small.
+   */
+  const standOff = (b: Box3, dir: Vector3) => {
+    const size = b.getSize(new Vector3());
+    const across = Math.hypot(size.x, size.z) / 2;
+    const right = new Vector3().crossVectors(new Vector3(0, 1, 0), dir);
+    // Straight from above or below: any direction across will do.
+    if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
+    right.normalize();
+    const up = new Vector3().crossVectors(dir, right);
+    const tanV = Math.tan(vertical) / ROOM;
+    const tanH = tanV * perspective.aspect;
+    let far = 0;
+    for (let k = 0; k < 32; k++) {
+      const a = (k * Math.PI) / 16;
+      for (const y of [-size.y / 2, size.y / 2]) {
+        const p = new Vector3(Math.cos(a) * across, y, Math.sin(a) * across);
+        far = Math.max(far, p.dot(dir) + Math.max(Math.abs(p.dot(right)) / tanH, Math.abs(p.dot(up)) / tanV));
+      }
+    }
+    return Math.max(far, 1e-3);
+  };
+  const distance = standOff(new Box3().setFromObject(model, true), ISO);
   camera.position.copy(sphere.center).add(ISO.clone().multiplyScalar(distance));
 
   const controls = new OrbitControls(camera, canvas);
@@ -319,7 +344,7 @@ export function openView(mount: HTMLElement, data: ArrayBuffer, facts: Facts, op
     if (b.isEmpty()) return;
     const s = b.getBoundingSphere(new Sphere());
     const radius = Math.max(s.radius, 1e-3);
-    const to = s.center.clone().add(dir.clone().multiplyScalar(standOff(radius)));
+    const to = s.center.clone().add(dir.clone().multiplyScalar(standOff(b, dir)));
     for (const c of [perspective, orthographic]) {
       c.near = Math.min(radius, r) / 100;
       c.updateProjectionMatrix();
