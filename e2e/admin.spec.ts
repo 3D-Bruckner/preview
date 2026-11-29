@@ -249,3 +249,43 @@ test("templates of one's own are picked on the customer's page and edited for on
   await page.goto(`/customers/${c.id}`);
   await expect(pick.locator("option")).toHaveText(["Standard"]);
 });
+
+test("a customer's own address shows their pages, replaces the link, and goes with a new one", async ({ page, browser }) => {
+  const c = customer(unique("Demo"));
+  const m = model(c, "Rampe");
+  await version(m);
+  const name = `demo-${Math.random().toString(36).slice(2, 8)}`;
+  await signIn(page, `/customers/${c.id}`);
+  const open = () => page.getByRole("button", { name: "Adresse ändern" }).click();
+  const field = page.getByRole("dialog").getByRole("textbox", { name: /^Adresse/ });
+  const save = page.getByRole("dialog").getByRole("button", { name: "Speichern" });
+  await open();
+  await field.fill("settings");
+  await save.click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("preview selbst");
+  await expect(field).toHaveValue("settings");
+  await field.fill(name);
+  await save.click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Link", exact: true })).toHaveValue(`http://localhost:3310/${name}`);
+
+  const visitor = await (await browser.newContext({ locale: "de-DE" })).newPage();
+  await visitor.goto(`/${name}`);
+  const card = visitor.getByRole("link", { name: /Rampe/ });
+  await expect(card.locator("img")).toHaveJSProperty("complete", true);
+  expect(await card.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  await card.click();
+  await expect(visitor).toHaveURL(new RegExp(`/${name}/${m.id}$`));
+  await expect(visitor.getByRole("heading", { level: 1, name: "Rampe" })).toBeVisible();
+  // The feedback form's server action, posted to the address itself.
+  await visitor.getByLabel("Kommentar").fill("Passt");
+  await visitor.getByRole("button", { name: "Rückmeldung senden" }).click();
+  await expect(visitor.getByRole("region", { name: "Rückmeldung" }).getByRole("status")).toContainText("Danke");
+  expect((await visitor.goto(`/k/${c.link}`))?.status()).toBe(404);
+
+  await page.getByRole("button", { name: "Neuer Link" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Link erneuern" }).click();
+  await expect(page.getByText("Neuer Link angelegt")).toBeVisible();
+  expect((await visitor.goto(`/${name}`))?.status()).toBe(404);
+  await visitor.context().close();
+});

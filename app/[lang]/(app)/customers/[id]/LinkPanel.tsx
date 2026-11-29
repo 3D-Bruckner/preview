@@ -6,6 +6,7 @@ import { CopyIcon, OpenLinkIcon, RenewIcon } from "@/components/icons";
 import { Notice } from "@/components/Notice";
 import { ui } from "@/components/ui";
 import { renewCustomerLink, revokeCustomerLink, type Result } from "../../actions";
+import { LinkName } from "./LinkName";
 import { SendMessage, type Message } from "./SendMessage";
 
 type Confirming = "renew" | "revoke" | null;
@@ -22,12 +23,17 @@ export function LinkPanel({
   customerId,
   name,
   url,
+  base,
+  linkName,
   messages,
   seen,
 }: {
   customerId: string;
   name: string;
   url: string | null;
+  base: string;
+  /** The name chosen for the link; null for a secret one. */
+  linkName: string | null;
   messages: Message[];
   seen: string;
 }) {
@@ -58,9 +64,12 @@ export function LinkPanel({
           {c.link}
         </h2>
         {url && (
-          <button type="button" disabled={busy} onClick={() => setConfirming("revoke")} className="text-sm text-danger underline underline-offset-3">
-            {c.revoke}
-          </button>
+          <span className="flex flex-wrap gap-x-4">
+            <LinkName customerId={customerId} base={base} name={linkName} onSaved={setResult} />
+            <button type="button" disabled={busy} onClick={() => setConfirming("revoke")} className="text-sm text-danger underline underline-offset-3">
+              {c.revoke}
+            </button>
+          </span>
         )}
       </div>
       {url ? (
@@ -91,7 +100,7 @@ export function LinkPanel({
           {/* Started over when a name, the link or a template changes: the texts have them filled in. */}
           <SendMessage key={JSON.stringify(messages)} name={name} messages={messages} />
           <p className="mt-3 text-sm text-muted">
-            {c.linkHint} {seen}
+            {linkName ? c.namedHint : c.linkHint} {seen}
           </p>
         </>
       ) : (

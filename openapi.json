@@ -39,7 +39,10 @@
                           "name": { "type": "string" },
                           "note": { "type": ["string", "null"] },
                           "language": { "type": "string", "enum": ["de", "en"] },
-                          "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                          "link_url": {
+                            "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                            "type": ["string", "null"]
+                          },
                           "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                           "created_at": { "type": "string" },
                           "last_seen_at": {
@@ -98,7 +101,10 @@
                     "name": { "type": "string" },
                     "note": { "type": ["string", "null"] },
                     "language": { "type": "string", "enum": ["de", "en"] },
-                    "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
                     "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                     "created_at": { "type": "string" },
                     "last_seen_at": {
@@ -151,7 +157,10 @@
                     "name": { "type": "string" },
                     "note": { "type": ["string", "null"] },
                     "language": { "type": "string", "enum": ["de", "en"] },
-                    "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
                     "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                     "created_at": { "type": "string" },
                     "last_seen_at": {
@@ -238,7 +247,10 @@
                     "name": { "type": "string" },
                     "note": { "type": ["string", "null"] },
                     "language": { "type": "string", "enum": ["de", "en"] },
-                    "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
                     "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                     "created_at": { "type": "string" },
                     "last_seen_at": {
@@ -292,7 +304,10 @@
                     "name": { "type": "string" },
                     "note": { "type": ["string", "null"] },
                     "language": { "type": "string", "enum": ["de", "en"] },
-                    "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
                     "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                     "created_at": { "type": "string" },
                     "last_seen_at": {
@@ -317,6 +332,79 @@
           "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
       },
+      "patch": {
+        "operationId": "setLinkName",
+        "summary": "Give the customer an address of your choice in place of their link; the old one stops working, and the new one can be guessed",
+        "description": "The REST counterpart of the MCP tool `set_link_name`.",
+        "tags": ["Customers"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The customer's id", "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "description": "The address: 3 to 31 lower-case letters, digits and single hyphens, e.g. demo for <base>/demo." }
+                },
+                "required": ["name"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The customer, with the new link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1 },
+                    "name": { "type": "string" },
+                    "note": { "type": ["string", "null"] },
+                    "language": { "type": "string", "enum": ["de", "en"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
+                    "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
+                    "created_at": { "type": "string" },
+                    "last_seen_at": {
+                      "description": "When the customer last opened their link; null: never. Opens by the signed-in operator don't count.",
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["id", "name", "note", "language", "link_url", "admin_url", "created_at", "last_seen_at"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request can't be read, or a value in it is not acceptable (`invalid_input`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": {
+            "description": "The request conflicts with the current state of the thing, such as a name that is taken (`conflict`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "413": {
+            "description": "The request body is larger than 256 KiB (`too_large`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      },
       "delete": {
         "operationId": "revokeLink",
         "summary": "Take the customer's link away; nothing opens their page until it is renewed",
@@ -336,7 +424,10 @@
                     "name": { "type": "string" },
                     "note": { "type": ["string", "null"] },
                     "language": { "type": "string", "enum": ["de", "en"] },
-                    "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
                     "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                     "created_at": { "type": "string" },
                     "last_seen_at": {

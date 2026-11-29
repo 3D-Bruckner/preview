@@ -4,6 +4,7 @@ import * as z from "zod";
 import { getCustomer, type Customer } from "./customers";
 import type { Feedback } from "./feedback";
 import { FILAMENT_MATERIAL_MAX, FILAMENT_NAME_MAX, type Filament } from "./filaments";
+import { customerPath } from "./links";
 import { MESSAGE_NAME_MAX, MESSAGE_SUBJECT_MAX, MESSAGE_TEXT_MAX, type MessageTemplate } from "./messages";
 import type { Model } from "./models";
 import type { Runtime } from "./runtime";
@@ -42,12 +43,16 @@ export const customerInputSchema = z.object({
 
 export const customerPatchSchema = customerInputSchema.partial();
 
+export const linkNameSchema = z.object({
+  name: z.string().describe("The address: 3 to 31 lower-case letters, digits and single hyphens, e.g. demo for <base>/demo."),
+});
+
 export const customerSchema = z.object({
   id: ID,
   name: z.string(),
   note: z.string().nullable(),
   language: z.enum(["de", "en"]),
-  link_url: z.string().nullable().describe("The customer's secret link; null once revoked."),
+  link_url: z.string().nullable().describe("The customer's link, secret unless the operator chose its name; null once revoked."),
   admin_url: z.string().describe("The customer's page in the web app, for the person who runs preview."),
   created_at: z.string(),
   last_seen_at: z.string().nullable().describe("When the customer last opened their link; null: never. Opens by the signed-in operator don't count."),
@@ -105,7 +110,7 @@ export const customerJson = (base: string, c: Customer): z.infer<typeof customer
   name: c.name,
   note: c.note,
   language: c.language,
-  link_url: c.link ? `${base}/k/${c.link}` : null,
+  link_url: c.link ? `${base}${customerPath(c.link)}` : null,
   admin_url: `${base}/customers/${c.id}`,
   created_at: c.createdAt,
   last_seen_at: c.lastSeenAt,
@@ -117,7 +122,7 @@ export const modelJson = (base: string, m: Model, customer: Customer): z.infer<t
   customer_id: m.customerId,
   title: m.title,
   description: m.description,
-  link_url: customer.link ? `${base}/k/${customer.link}/${m.id}` : null,
+  link_url: customer.link ? `${base}${customerPath(customer.link)}/${m.id}` : null,
   admin_url: `${base}/models/${m.id}`,
   created_at: m.createdAt,
   updated_at: m.updatedAt,

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { customerView, recordView } from "@/backend";
+import { customerPath, customerView, recordView } from "@/backend";
 import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
 import { formatDay, isRecent } from "@/components/format";
@@ -60,7 +60,7 @@ export default async function CustomerPage({ params }: PageProps<"/[lang]/k/[tok
             {view.models.map((m) => (
               <li key={m.id}>
                 <Link
-                  href={`/k/${token}/${m.id}`}
+                  href={`${customerPath(token)}/${m.id}`}
                   prefetch={false}
                   className="block h-full overflow-hidden rounded-md border border-border bg-paper hover:border-line"
                 >

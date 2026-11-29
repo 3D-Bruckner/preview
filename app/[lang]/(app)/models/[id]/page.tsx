@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCustomer, getModel, listFeedback, listVersions, markFeedbackSeen } from "@/backend";
+import { customerPath, getCustomer, getModel, listFeedback, listVersions, markFeedbackSeen } from "@/backend";
 import { requirePerson } from "@/app/_lib/signin";
 import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
@@ -42,7 +42,7 @@ export default async function ModelAdminPage({ params, searchParams }: PageProps
   const fresh = feedback.filter((x) => !x.seenAt).map((x) => x.id);
   if (fresh.length > 0) markFeedbackSeen(rt, fresh);
   const f = t.figures;
-  const link = c.link ? `${rt.config.publicUrl}/k/${c.link}/${m.id}` : null;
+  const link = c.link ? `${rt.config.publicUrl}${customerPath(c.link)}/${m.id}` : null;
   const first = c.name.split(/\s+/)[0] ?? c.name;
   const failedBefore = (await searchParams).upload === "failed" && versions.value.length === 0;
   return (

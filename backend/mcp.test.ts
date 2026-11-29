@@ -246,6 +246,18 @@ describe("filaments", () => {
   });
 });
 
+describe("a customer's own address", () => {
+  it("set_link_name puts the page at /<name>, renew_link back at a secret link", async () => {
+    const me = await owner();
+    const c = await tool<{ id: string; link_url: string }>("create_customer", { name: "Demo" }, me);
+    const named = await tool<{ link_url: string }>("set_link_name", { id: c.id, name: "demo" }, me);
+    expect(named.link_url).toMatch(/[^k]\/demo$/);
+    expect(said(named)).toMatch(/guess/);
+    expect(await refusal("set_link_name", { id: c.id, name: "settings" }, me)).toMatch(/app's own/);
+    expect((await tool<{ link_url: string }>("renew_link", { id: c.id }, me)).link_url).toMatch(/\/k\/[\w-]{32}$/);
+  });
+});
+
 describe("deleting a customer and the message templates", () => {
   it("delete_customer deletes for good", async () => {
     const me = await owner();

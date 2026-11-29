@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { customerLanguage } from "@/backend";
+import { customerLanguage, isLinkName } from "@/backend";
 import { runtime } from "@/app/_lib/runtime";
 import { cookieValue, isLocale, LANG_COOKIE, LANG_HEADER, languageOf, type Locale } from "@/components/copy";
 
@@ -17,6 +17,9 @@ import { cookieValue, isLocale, LANG_COOKIE, LANG_HEADER, languageOf, type Local
 // A customer's pages (/k/<token>…) open in the customer's language (customerLanguage) unless the visitor picked one in the switch; a
 // token that opens nothing falls back to the browser's, like any page. The proxy sets no cookie (only the switch does), and keeps the
 // customer pages out of search engines and the token out of other sites' Referer.
+//
+// A customer whose link is a name of the operator's choice (backend/links.ts) has their pages at /<name>: the proxy shows /k/<name>'s there,
+// after asking whether there is such a customer. The app's own addresses are no such names.
 const CUSTOMER_PAGE = /^\/k\/([^/]+)/;
 
 function languageFor(req: NextRequest, token: string | undefined): Locale {
@@ -27,8 +30,15 @@ function languageFor(req: NextRequest, token: string | undefined): Locale {
   return languageOf(req.headers);
 }
 
+/** The page's path: /k/<name>… for a customer's own address, else as asked for. */
+function pagePath(path: string): string {
+  const name = path.split("/")[1] ?? "";
+  return isLinkName(name) && customerLanguage(runtime(), name) ? `/k${path}` : path;
+}
+
 export function proxy(req: NextRequest) {
-  const { pathname, search } = req.nextUrl;
+  const { search } = req.nextUrl;
+  const pathname = pagePath(req.nextUrl.pathname);
   const token = CUSTOMER_PAGE.exec(pathname)?.[1];
   const lang = languageFor(req, token);
   const headers = new Headers(req.headers);

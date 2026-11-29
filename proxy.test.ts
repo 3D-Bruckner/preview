@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
-import { createCustomer, type Customer } from "@/backend";
+import { createCustomer, setLinkName, type Customer } from "@/backend";
 import { runtime } from "@/app/_lib/runtime";
 import { config, proxy } from "./proxy";
 
@@ -111,5 +111,17 @@ describe("proxy on a customer's pages", () => {
     expect(r.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     expect(r.headers.get("referrer-policy")).toBe("same-origin");
     expect(get("/").headers.get("x-robots-tag")).toBeNull();
+  });
+
+  it("shows a customer's pages at the name chosen for their link, in their language, and no one else's", () => {
+    const made = createCustomer(runtime(), { name: "Demo", language: "en" });
+    if (!made.ok) throw new Error(made.message);
+    expect(rewrite(get("/demo-proxy"))).toBe("http://localhost/de/demo-proxy");
+    setLinkName(runtime(), made.value.id, "demo-proxy");
+    const res = get("/demo-proxy/abc?v=2");
+    expect(rewrite(res)).toBe("http://localhost/en/k/demo-proxy/abc?v=2");
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(rewrite(get("/demo-proxy"))).toBe("http://localhost/en/k/demo-proxy");
+    expect(rewrite(get("/demo-proxyx"))).toBe("http://localhost/de/demo-proxyx");
   });
 });
