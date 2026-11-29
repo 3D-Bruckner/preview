@@ -304,6 +304,23 @@ describe("the view's parts and camera", () => {
     expect(colour("2:0")).toEqual(["3b6fa0"]);
   });
 
+  it("takes a new theme's look: lifts dark filaments further and back, picked ones too, and lights up in the new accent", () => {
+    const { view } = openPlates();
+    const hsl = (key: string) => (meshesOf(view, key)[0]!.material as MeshStandardMaterial).color.getHSL({ h: 0, s: 0, l: 0 }).l;
+    view.setColour("4:0", "#000000");
+    const light = hsl("4:0");
+    view.setLook({ minLightness: 0.3 });
+    expect(hsl("4:0")).toBeGreaterThan(light);
+    near(hsl("4:0"), 0.3);
+    view.setLook({ minLightness: 0.16 });
+    near(hsl("4:0"), light);
+    view.setColour("4:0", null);
+    expect((meshesOf(view, "4:0")[0]!.material as MeshStandardMaterial).color.getHexString()).toBe("ffffff");
+    view.highlight("2:0");
+    view.setLook({ accent: "#00ff00" });
+    expect((meshesOf(view, "2:0")[0]!.material as MeshStandardMaterial).emissive.getHexString()).toBe("00ff00");
+  });
+
   it("highlights a part's meshes in the accent, and null clears it", () => {
     const { view } = openPlates();
     view.highlight("2:0");
