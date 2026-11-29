@@ -6,10 +6,11 @@
 import { defineTool, refuse, type McpContext, type Tool } from "next-app-kit/mcp";
 import { createApiToken, listApiTokens, revokeApiToken } from "next-app-kit/tokens";
 import * as z from "zod";
-import { createCustomer, getCustomer, listCustomers, renewLink, revokeLink, updateCustomer, type Customer } from "./customers";
+import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, revokeLink, updateCustomer, type Customer } from "./customers";
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
+import { listMessageTemplates, resetMessageTemplate, setMessageTemplate } from "./messages";
 import { createModel, listModels, updateModel } from "./models";
 import type { Outcome } from "./outcome";
 import type { Runtime } from "./runtime";
@@ -23,6 +24,9 @@ import {
   feedbackJson,
   feedbackSchema,
   markSeenSchema,
+  messageIdSchema,
+  messageInputSchema,
+  messageSchema,
   filamentInputSchema,
   filamentJson,
   filamentPatchSchema,
@@ -157,6 +161,19 @@ export function mcpTools(rt: Runtime): Tool[] {
         const c = revokeLink(rt, id);
         if (!c.ok) return refused(c);
         return { ...customerJson(base, c.value), guidance: ["The link no longer opens anything and the customer sees no models; renew_link makes a new one."] };
+      },
+    }),
+    defineTool({
+      name: "delete_customer",
+      description:
+        "Delete a customer for good, with their link, models, versions, files and feedback; it can't be undone. Ask the person first. To only close their page, use revoke_link.",
+      input: z.object({ id: z.string().min(1).describe("The customer's id.") }),
+      output: z.object({ id: z.string(), models: z.number().int() }),
+      annotations: DELETE,
+      handle: async ({ id }) => {
+        const d = deleteCustomer(rt, id);
+        if (!d.ok) return refused(d);
+        return { ...d.value, guidance: [`Deleted for good, with ${d.value.models} model(s), their files and feedback; their link opens nothing any more.`] };
       },
     }),
     // Models
@@ -315,6 +332,43 @@ export function mcpTools(rt: Runtime): Tool[] {
         const d = deleteFilament(rt, id);
         if (!d.ok) return refused(d);
         return { ...d.value, guidance: ["Deleted; customers can't pick it any more."] };
+      },
+    }),
+    // Messages
+    defineTool({
+      name: "list_message_templates",
+      description:
+        "The texts the operator sends a customer their link with, one per language and channel (whatsapp, mail). A null text means the app's default wording.",
+      input: z.object({}),
+      output: z.object({ templates: z.array(messageSchema) }),
+      annotations: READ,
+      handle: async () => ({
+        templates: listMessageTemplates(rt),
+        guidance: ["set_message_template changes one; reset_message_template puts it back to the app's default. preview itself sends nothing."],
+      }),
+    }),
+    defineTool({
+      name: "set_message_template",
+      description: "Set the text a customer is sent their link with, for one language and channel. It must contain {link}; {name} is their first name.",
+      input: messageInputSchema.extend(messageIdSchema.shape),
+      output: messageSchema,
+      annotations: WRITE,
+      handle: async (input) => {
+        const m = setMessageTemplate(rt, input);
+        if (!m.ok) return refused(m);
+        return { ...m.value, guidance: ["The WhatsApp and mail buttons on every customer with this language use it from now on."] };
+      },
+    }),
+    defineTool({
+      name: "reset_message_template",
+      description: "Put the text for one language and channel back to the app's default wording; the operator's own text is lost.",
+      input: messageIdSchema,
+      output: messageSchema,
+      annotations: DELETE,
+      handle: async ({ language, channel }) => {
+        const m = resetMessageTemplate(rt, language, channel);
+        if (!m.ok) return refused(m);
+        return { ...m.value, guidance: ["Back to the app's default wording."] };
       },
     }),
     // Feedback

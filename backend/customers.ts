@@ -1,6 +1,8 @@
 // Customers: who the models are for. Each has a link token they open their page by; the token is the customer's only credential, so
 // customerByToken is the one gate every customer-facing read goes through. Renewing replaces the token, revoking deletes it.
 import { randomBytes, randomUUID } from "node:crypto";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { invalid, notFound, ok, type Outcome } from "./outcome";
 import { mutation, type Runtime } from "./runtime";
 
@@ -102,6 +104,28 @@ export const renewLink = (rt: Runtime, customerId: string): Outcome<Customer> =>
 
 /** Takes the customer's link away: nothing opens their page until it is renewed. */
 export const revokeLink = (rt: Runtime, customerId: string): Outcome<Customer> => setLink(rt, customerId, null);
+
+/**
+ * Deletes a customer for good: their link, models, versions, feedback and the models' files. The files go once the rows are gone; a folder
+ * that can't be removed is logged, by its model's id, and no longer reachable.
+ */
+export function deleteCustomer(rt: Runtime, id: string): Outcome<{ id: string; models: number }> {
+  const out = mutation(rt, (): Outcome<string[]> => {
+    if (!rt.store.customer(id)) return notFound(`No customer ${id}.`);
+    const models = rt.store.models(id).map((m) => m.id);
+    rt.store.deleteCustomer(id);
+    return ok(models);
+  });
+  if (!out.ok) return out;
+  for (const model of out.value) {
+    try {
+      rmSync(join(rt.config.dataDir, "files", model), { recursive: true, force: true });
+    } catch (e) {
+      rt.log.error({ model, code: (e as NodeJS.ErrnoException).code }, "a deleted model's files could not be removed");
+    }
+  }
+  return ok({ id, models: out.value.length });
+}
 
 /** The customer whose link this token is, or null for an unknown, revoked or replaced token. */
 export function customerByToken(rt: Runtime, token: string): Customer | null {

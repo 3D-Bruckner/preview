@@ -175,3 +175,46 @@ test("signed out, an admin page's redirect does not carry the customer's name or
     expect(await res.text()).not.toContain(secret);
   }
 });
+
+test("delete a customer after being asked; their link and models are gone", async ({ page }) => {
+  const c = customer(unique("Weg"));
+  const m = model(c, "Rampe");
+  await signIn(page, `/customers/${c.id}`);
+  const ask = async () => {
+    await page.getByRole("button", { name: "Kunde bearbeiten" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Kunde löschen" }).click();
+    await expect(page.getByRole("dialog")).toContainText("1 Modell wird");
+  };
+  await ask();
+  await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: c.name })).toBeVisible();
+  await ask();
+  await page.getByRole("dialog").getByRole("button", { name: "Kunde löschen" }).click();
+  await expect(page).toHaveURL(/:3310\/$/);
+  await expect(page.getByText(c.name)).toHaveCount(0);
+  for (const path of [`/models/${m.id}`, `/k/${c.link}`]) expect((await page.goto(path))?.status()).toBe(404);
+});
+
+test("a message template of one's own reaches the send button, and resets to the default", async ({ page }) => {
+  // English, which no other test sends a mail in.
+  const c = customer(unique("Emma"), "en");
+  const mail = page.getByRole("link", { name: "Mail" });
+  const form = page.getByRole("form", { name: "Mail · Englisch" });
+  await signIn(page, "/settings");
+  await form.getByLabel("Betreff").fill("For {name}");
+  await form.getByLabel("Text").fill("No link");
+  await form.getByRole("button", { name: "Speichern" }).click();
+  await expect(form.getByRole("alert")).toContainText("{link}");
+  // A refused text stays in the field.
+  await expect(form.getByLabel("Text")).toHaveValue("No link");
+  await form.getByLabel("Text").fill("Hi {name},\nlook: {link}");
+  await form.getByRole("button", { name: "Speichern" }).click();
+  await expect(form.getByRole("status")).toContainText("Gespeichert");
+  await page.goto(`/customers/${c.id}`);
+  await expect(mail).toHaveAttribute("href", new RegExp(`^mailto:\\?subject=For%20Emma&body=Hi%20Emma%2C%0D%0Alook%3A%20.*${c.link}$`));
+  await page.getByRole("link", { name: "Texte ändern" }).click();
+  await form.getByRole("button", { name: "Auf Standard zurücksetzen" }).click();
+  await expect(form.getByLabel("Betreff")).toHaveValue("Your models");
+  await page.goto(`/customers/${c.id}`);
+  await expect(mail).toHaveAttribute("href", /subject=Your%20models&body=Hello/);
+});

@@ -10,9 +10,12 @@ import {
   createCustomer,
   createFilament,
   createModel,
+  deleteCustomer,
   deleteFilament,
   renewLink,
+  resetMessageTemplate,
   resliceVersion,
+  setMessageTemplate,
   updateFilament,
   revokeLink,
   updateCustomer,
@@ -84,6 +87,15 @@ export async function saveCustomer(_prev: Result | null, fd: FormData): Promise<
   return { ok: true, message: t.admin.customer.saved };
 }
 
+/** Deletes a customer for good and goes back to the list; only a refusal comes back. */
+export async function removeCustomer(id: string): Promise<Result> {
+  const t = await words();
+  if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
+  const out = deleteCustomer(runtime(), id);
+  if (!out.ok) return refused(t, out, t.admin.refused.other);
+  redirect("/");
+}
+
 export async function renewCustomerLink(id: string): Promise<Result> {
   const t = await words();
   if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
@@ -127,6 +139,20 @@ export async function reslice(_prev: Result | null, fd: FormData): Promise<Resul
   if (!out.ok) return refused(t, out, t.admin.refused.other);
   refresh();
   return { ok: true, message: t.admin.model.figures.resliced };
+}
+
+// ---- message templates (settings)
+
+export async function saveMessage(_prev: Result | null, fd: FormData): Promise<Result> {
+  const t = await words();
+  if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
+  const [language, channel] = [field(fd, "language"), field(fd, "channel")];
+  const out = fd.has("reset")
+    ? resetMessageTemplate(runtime(), language, channel)
+    : setMessageTemplate(runtime(), { language, channel, subject: field(fd, "subject"), text: field(fd, "text") });
+  if (!out.ok) return refused(t, out, t.settings.messages.invalid);
+  refresh();
+  return { ok: true, message: fd.has("reset") ? t.settings.messages.wasReset : t.settings.messages.saved };
 }
 
 // ---- filaments (settings)

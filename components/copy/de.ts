@@ -76,7 +76,12 @@ export const de: Copy = {
       seen: (name: string, when: string) => `${name} hat zuletzt ${when} reingeschaut.`,
       neverSeen: (name: string) => `${name} hat den Link noch nicht geöffnet.`,
       shareSubject: "Deine Modelle",
-      shareText: (name: string, url: string) => `Hallo ${name}, hier kannst du dir deine Modelle ansehen: ${url}`,
+      shareText: "Hallo {name}, hier kannst du dir deine Modelle ansehen: {link}",
+      editMessages: "Texte ändern",
+      remove: "Kunde löschen",
+      removeTitle: (name: string) => `${name} löschen?`,
+      removeConfirm: (n: number) =>
+        `Der Link funktioniert sofort nicht mehr, und ${n === 0 ? "alle Angaben werden" : n === 1 ? "1 Modell wird mit allen Versionen, Dateien und Rückmeldungen" : `${n} Modelle werden mit allen Versionen, Dateien und Rückmeldungen`} endgültig gelöscht.`,
       modelSeen: (when: string) => `angesehen ${when}`,
       modelNotSeen: "noch nicht angesehen",
       feedbackCount: (n: number) => (n === 1 ? "1 Rückmeldung" : `${n} Rückmeldungen`),
@@ -225,6 +230,20 @@ export const de: Copy = {
   settings: {
     title: "Einstellungen",
     signOut: "Abmelden",
+    messages: {
+      heading: "Nachrichten",
+      intro:
+        "Der Text, mit dem WhatsApp und Mail den Link verschicken, in der Sprache des Kunden. {name} wird zum Vornamen, {link} zum Link. Vor dem Senden kannst du ihn in WhatsApp oder im Mailprogramm noch ändern.",
+      channels: { whatsapp: "WhatsApp", mail: "Mail" },
+      languages: { de: "Deutsch", en: "Englisch" },
+      subject: "Betreff",
+      text: "Text",
+      save: "Speichern",
+      saved: "Gespeichert",
+      reset: "Auf Standard zurücksetzen",
+      wasReset: "Zurückgesetzt",
+      invalid: "Der Text braucht {link} und höchstens 2000 Zeichen, die Mail außerdem einen Betreff.",
+    },
     filaments: {
       heading: "Filamente",
       intro:

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCustomer, listFeedback, listModels, listVersions, modelSeenAt } from "@/backend";
+import { fillMessage, getCustomer, listMessageTemplates, listFeedback, listModels, listVersions, modelSeenAt } from "@/backend";
 import { requirePerson } from "@/app/_lib/signin";
 import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
@@ -44,6 +44,12 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
   // The message goes to the customer, so it is in their language.
   const theirs = copyFor(c.language).admin.customer;
   const first = c.name.split(/\s+/)[0] ?? c.name;
+  const templates = listMessageTemplates(rt).filter((m) => m.language === c.language);
+  const message = (channel: "whatsapp" | "mail") => {
+    const own = templates.find((m) => m.channel === channel);
+    const fill = (text: string) => fillMessage(text, { name: first, link: url ?? "" });
+    return { subject: fill(own?.subject ?? theirs.shareSubject), text: fill(own?.text ?? theirs.shareText) };
+  };
   return (
     <div className={split}>
       <div className="hidden md:block">
@@ -60,13 +66,13 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
             <h1 className="font-display text-2xl font-bold tracking-tight break-words md:text-[1.75rem]">{c.name}</h1>
             {c.note && <p className="mt-1 text-muted">{c.note}</p>}
           </div>
-          <EditCustomer customer={{ id: c.id, name: c.name, note: c.note ?? "", language: c.language }} />
+          <EditCustomer models={models.length} customer={{ id: c.id, name: c.name, note: c.note ?? "", language: c.language }} />
         </header>
         <LinkPanel
           customerId={c.id}
           name={first}
           url={url}
-          share={url ? { subject: theirs.shareSubject, text: theirs.shareText(first, url) } : null}
+          share={url ? { whatsApp: message("whatsapp").text, mail: message("mail") } : null}
           seen={c.lastSeenAt ? t.seen(first, formatSeen(lang, c.lastSeenAt)) : t.neverSeen(first)}
         />
         <section aria-labelledby="models" className="border-t border-border">

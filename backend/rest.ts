@@ -6,10 +6,11 @@ import { fail, openApiDocument, type OpenApiInfo, type Op, type Reply } from "ne
 import { createApiToken, listApiTokens, revokeApiToken, type RestCaller } from "next-app-kit/tokens";
 import * as z from "zod";
 import { API_TOKEN_PREFIX } from "./accounts";
-import { createCustomer, getCustomer, listCustomers, renewLink, revokeLink, updateCustomer, type Customer, type Language } from "./customers";
+import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, revokeLink, updateCustomer, type Customer, type Language } from "./customers";
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
+import { listMessageTemplates, resetMessageTemplate, setMessageTemplate } from "./messages";
 import { createModel, listModels, updateModel } from "./models";
 import type { Outcome, Reason } from "./outcome";
 import type { Runtime } from "./runtime";
@@ -22,6 +23,8 @@ import {
   feedbackJson,
   feedbackSchema,
   markSeenSchema,
+  messageInputSchema,
+  messageSchema,
   filamentInputSchema,
   filamentJson,
   filamentPatchSchema,
@@ -52,6 +55,7 @@ export const OPEN_API: OpenApiInfo = {
     { name: "Customers", description: "Who the models are for, and the link each opens their page by." },
     { name: "Models", description: "What a customer is shown, and its versions." },
     { name: "Filaments", description: "The operator's filaments: what a customer can pick for each part, and send back as a colour wish." },
+    { name: "Messages", description: "The texts the operator sends a customer their link with." },
     { name: "Feedback", description: "What customers sent back on a version: a comment and colour wishes." },
     { name: "Tokens", description: "The caller's own API tokens." },
   ],
@@ -69,6 +73,7 @@ const customerBody = (ctx: Runtime) => (c: Customer) => customerJson(ctx.config.
 
 const CUSTOMER_ID = { id: "The customer's id" };
 const MODEL_ID = { id: "The model's id" };
+const MESSAGE_ID = { language: "The customer's language: de or en", channel: "whatsapp or mail" };
 const FILAMENT_ID = { id: "The filament's id" };
 
 /**
@@ -114,6 +119,18 @@ export const REST_OPS: Op<Runtime>[] = [
     ok: { status: 200, description: "The customer", schema: customerSchema },
     errors: [401, 404],
     handle: ({ ctx, params }) => answer(getCustomer(ctx, params.id!), 200, customerBody(ctx)),
+  },
+  {
+    method: "DELETE",
+    path: "/customers/{id}",
+    operationId: "deleteCustomer",
+    tool: "delete_customer",
+    summary: "Delete a customer for good, with their link, models, versions, files and feedback",
+    tag: "Customers",
+    params: CUSTOMER_ID,
+    ok: { status: 200, description: "Who was deleted, and with how many models", schema: z.object({ id: z.string(), models: z.number().int() }) },
+    errors: [401, 403, 404],
+    handle: ({ ctx, params }) => answer(deleteCustomer(ctx, params.id!), 200, (d) => d),
   },
   {
     method: "PATCH",
@@ -282,6 +299,44 @@ export const REST_OPS: Op<Runtime>[] = [
     ok: { status: 200, description: "Which was deleted", schema: z.object({ id: z.string() }) },
     errors: [401, 403, 404],
     handle: ({ ctx, params }) => answer(deleteFilament(ctx, params.id!), 200, (d) => d),
+  },
+  // Messages
+  {
+    method: "GET",
+    path: "/message-templates",
+    operationId: "listMessageTemplates",
+    tool: "list_message_templates",
+    summary: "The texts a customer is sent their link with, per language and channel; a null text is the app's default",
+    tag: "Messages",
+    ok: { status: 200, description: "The templates", schema: z.object({ templates: z.array(messageSchema) }) },
+    errors: [401],
+    handle: ({ ctx }) => ({ status: 200, body: { templates: listMessageTemplates(ctx) } }),
+  },
+  {
+    method: "PATCH",
+    path: "/message-templates/{language}/{channel}",
+    operationId: "setMessageTemplate",
+    tool: "set_message_template",
+    summary: "Set one language's and channel's text (and a mail's subject)",
+    tag: "Messages",
+    params: MESSAGE_ID,
+    body: messageInputSchema,
+    ok: { status: 200, description: "The template", schema: messageSchema },
+    errors: [400, 401, 403],
+    handle: ({ ctx, params, body }) =>
+      answer(setMessageTemplate(ctx, { ...(body as { subject?: string; text: string }), language: params.language!, channel: params.channel! }), 200, (m) => m),
+  },
+  {
+    method: "DELETE",
+    path: "/message-templates/{language}/{channel}",
+    operationId: "resetMessageTemplate",
+    tool: "reset_message_template",
+    summary: "Put one language's and channel's text back to the app's default",
+    tag: "Messages",
+    params: MESSAGE_ID,
+    ok: { status: 200, description: "The template, at its default", schema: messageSchema },
+    errors: [400, 401, 403],
+    handle: ({ ctx, params }) => answer(resetMessageTemplate(ctx, params.language!, params.channel!), 200, (m) => m),
   },
   // Feedback
   {

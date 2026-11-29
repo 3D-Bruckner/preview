@@ -4,6 +4,7 @@ import * as z from "zod";
 import { getCustomer, type Customer } from "./customers";
 import type { Feedback } from "./feedback";
 import { FILAMENT_MATERIAL_MAX, FILAMENT_NAME_MAX, type Filament } from "./filaments";
+import { MESSAGE_SUBJECT_MAX, MESSAGE_TEXT_MAX } from "./messages";
 import type { Model } from "./models";
 import type { Runtime } from "./runtime";
 import type { Version } from "./versions";
@@ -142,6 +143,22 @@ export function modelOf(rt: Runtime, m: Model): z.infer<typeof modelSchema> {
   if (!customer.ok) throw new Error(`model ${m.id} has no customer ${m.customerId}`);
   return modelJson(rt.config.publicUrl, m, customer.value);
 }
+
+// ---- Message templates
+
+export const messageInputSchema = z.object({
+  subject: z.string().max(MESSAGE_SUBJECT_MAX).optional().describe("The mail's subject, one line; needed for mail, ignored for WhatsApp."),
+  text: z.string().max(MESSAGE_TEXT_MAX).describe("The message. {link} (required) becomes the customer's link, {name} their first name."),
+});
+
+export const messageSchema = z.object({
+  language: z.enum(["de", "en"]).describe("The customer's language."),
+  channel: z.enum(["whatsapp", "mail"]),
+  subject: z.string().nullable().describe("The mail's subject; null for WhatsApp and for the default."),
+  text: z.string().nullable().describe("null: the app's default wording."),
+});
+
+export const messageIdSchema = messageSchema.pick({ language: true, channel: true });
 
 // ---- Filaments
 

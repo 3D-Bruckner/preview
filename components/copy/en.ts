@@ -78,7 +78,12 @@ export const en = {
       neverSeen: (name: string) => `${name} hasn't opened the link yet.`,
       // The message the operator sends with the link, in the customer's language (from their copy module).
       shareSubject: "Your models",
-      shareText: (name: string, url: string) => `Hello ${name}, here you can look at your models: ${url}`,
+      shareText: "Hello {name}, here you can look at your models: {link}",
+      editMessages: "Edit texts",
+      remove: "Delete customer",
+      removeTitle: (name: string) => `Delete ${name}?`,
+      removeConfirm: (n: number) =>
+        `The link stops working at once, and ${n === 0 ? "everything about them" : `${n === 1 ? "1 model" : `${n} models`} with all versions, files and feedback`} will be deleted for good.`,
       modelSeen: (when: string) => `viewed ${when}`,
       modelNotSeen: "not viewed yet",
       feedbackCount: (n: number) => (n === 1 ? "1 piece of feedback" : `${n} pieces of feedback`),
@@ -228,6 +233,20 @@ export const en = {
   settings: {
     title: "Settings",
     signOut: "Sign out",
+    messages: {
+      heading: "Messages",
+      intro:
+        "The text WhatsApp and Mail send the link with, in the customer's language. {name} becomes their first name, {link} the link. You can still change it in WhatsApp or your mail app before sending.",
+      channels: { whatsapp: "WhatsApp", mail: "Mail" },
+      languages: { de: "German", en: "English" },
+      subject: "Subject",
+      text: "Text",
+      save: "Save",
+      saved: "Saved",
+      reset: "Reset to default",
+      wasReset: "Reset",
+      invalid: "The text needs {link} and at most 2000 characters, and a mail a subject.",
+    },
     filaments: {
       heading: "Filaments",
       intro: "What customers can pick for each part and send back as a colour wish. Without filaments the customer's page offers no choice, only the comment.",

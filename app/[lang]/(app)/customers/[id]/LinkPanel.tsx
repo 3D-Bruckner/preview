@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useCopy } from "@/components/CopyProvider";
 import { ConfirmDialog } from "@/components/Dialog";
@@ -14,7 +15,7 @@ const small = "min-h-10 px-3 text-sm";
 /**
  * The customer's link box: the link in full (stored in clear so it can be copied at any time), Link kopieren (says it copied), Öffnen (a new
  * tab; the operator is signed in there, so the look is not counted as the customer's), Neuer Link and, smaller, Link sperren, each asking
- * first. Under it the ways Marcel sends it himself: WhatsApp and mail, with a prepared text in the customer's language (`share`), and when
+ * first. Under it the ways Marcel sends it himself: WhatsApp and mail, with the operator's texts in the customer's language (`share`; settings), and when
  * the customer last opened it (`seen`).
  */
 export function LinkPanel({
@@ -27,7 +28,7 @@ export function LinkPanel({
   customerId: string;
   name: string;
   url: string | null;
-  share: { subject: string; text: string } | null;
+  share: { whatsApp: string; mail: { subject: string; text: string } } | null;
   seen: string;
 }) {
   const t = useCopy();
@@ -91,7 +92,7 @@ export function LinkPanel({
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium">{c.sendTo(name)}</span>
               <a
-                href={`https://wa.me/?text=${encodeURIComponent(share.text)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(share.whatsApp)}`}
                 target="_blank"
                 rel="noreferrer"
                 className={`${ui.secondary} min-h-9 px-3 text-sm`}
@@ -100,13 +101,27 @@ export function LinkPanel({
                 {c.whatsApp}
               </a>
               <a
-                href={`mailto:?subject=${encodeURIComponent(share.subject)}&body=${encodeURIComponent(share.text)}`}
+                href={`mailto:?subject=${encodeURIComponent(share.mail.subject)}&body=${encodeURIComponent(share.mail.text.replaceAll("\n", "\r\n"))}`}
                 className={`${ui.secondary} min-h-9 px-3 text-sm`}
               >
                 <MailIcon aria-hidden="true" className={ui.iconSize} />
                 {c.mail}
               </a>
-              <q className="basis-full text-muted italic">{share.text}</q>
+              <Link href="/settings#messages" className="underline underline-offset-3">
+                {c.editMessages}
+              </Link>
+              {share.whatsApp === share.mail.text ? (
+                <q className="basis-full break-words whitespace-pre-line text-muted italic">{share.whatsApp}</q>
+              ) : (
+                [
+                  [c.whatsApp, share.whatsApp],
+                  [c.mail, share.mail.text],
+                ].map(([label, text]) => (
+                  <p key={label} className="basis-full break-words whitespace-pre-line text-muted">
+                    <span className="font-medium">{label}</span> <q className="italic">{text}</q>
+                  </p>
+                ))
+              )}
             </div>
           )}
           <p className="mt-3 text-sm text-muted">

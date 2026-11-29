@@ -2,9 +2,10 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } fro
 import { join } from "node:path";
 import { zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createCustomer } from "./customers";
+import { createCustomer, customerByToken, deleteCustomer } from "./customers";
 import { addVersion, versionFile } from "./files";
-import { createModel } from "./models";
+import { sendFeedback } from "./feedback";
+import { createModel, getModel } from "./models";
 import type { Outcome } from "./outcome";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 import { listVersions } from "./versions";
@@ -33,6 +34,27 @@ function value<T>(o: Outcome<T>): T {
 
 const filesDir = () => join(rt.config.dataDir, "files");
 const stored = () => (existsSync(filesDir()) ? readdirSync(filesDir(), { recursive: true }) : []);
+
+describe("deleteCustomer", () => {
+  it("takes the link, models, versions, feedback and files, and leaves another customer's alone", async () => {
+    const add = (m: string) => addVersion(rt, m, { threemf: fixture("ramp.3mf"), preview: fixture("preview.png"), drawings: [] });
+    const c = value(createCustomer(rt, { name: "Weg" }));
+    const m = value(createModel(rt, { customerId: c.id, title: "Rampe" }));
+    const v = value(await add(m.id));
+    rt.store.putSliceJob(v.id, "2026-11-29T00:00:00.000Z");
+    rt.store.setVersionSeen(v.id, "2026-11-29T00:00:00.000Z");
+    value(await sendFeedback(rt, c.link!, { modelId: m.id, versionNumber: v.number, comment: "Schön", wishes: [] }));
+    const kept = value(await add(modelId));
+    expect(value(deleteCustomer(rt, c.id))).toEqual({ id: c.id, models: 1 });
+    expect(customerByToken(rt, c.link!)).toBeNull();
+    expect(getModel(rt, m.id)).toMatchObject({ ok: false, reason: "not_found" });
+    expect(rt.store.version(v.id)).toBeUndefined();
+    expect(rt.store.sliceJobIds()).not.toContain(v.id);
+    expect(readdirSync(filesDir())).toEqual([modelId]);
+    expect(versionFile(rt, kept.id, "3mf")).toMatchObject({ ok: true });
+    expect(deleteCustomer(rt, c.id)).toMatchObject({ ok: false, reason: "not_found" });
+  });
+});
 
 describe("addVersion", () => {
   it("stores version 1, then version 2, with their files on disk", async () => {

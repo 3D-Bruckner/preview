@@ -246,6 +246,26 @@ describe("filaments", () => {
   });
 });
 
+describe("deleting a customer and the message templates", () => {
+  it("delete_customer deletes for good", async () => {
+    const me = await owner();
+    const c = await tool<{ id: string }>("create_customer", { name: "Weg" }, me);
+    expect(await tool("delete_customer", { id: c.id }, me)).toMatchObject({ id: c.id, models: 0 });
+    expect(await refusal("delete_customer", { id: c.id }, me)).toMatch(/No customer/);
+  });
+
+  it("set_message_template and reset_message_template change what list_message_templates answers", async () => {
+    const me = await owner();
+    const at = { language: "de", channel: "whatsapp" };
+    expect(await refusal("set_message_template", { ...at, text: "Hallo" }, me)).toMatch(/\{link\}/);
+    await tool("set_message_template", { ...at, text: "Servus {link}" }, me);
+    const list = async () => (await tool<{ templates: { text: string | null }[] }>("list_message_templates", {}, me)).templates.map((m) => m.text);
+    expect(await list()).toEqual(["Servus {link}", null, null, null]);
+    await tool("reset_message_template", at, me);
+    expect(await list()).toEqual([null, null, null, null]);
+  });
+});
+
 describe("feedback", () => {
   it("list_feedback answers the customer's feedback, newest first; mark_feedback_seen marks it", async () => {
     const me = await owner();

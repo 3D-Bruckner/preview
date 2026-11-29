@@ -84,6 +84,14 @@ export interface VersionViewsTable {
   seen_at: string;
 }
 
+export interface MessageTemplatesTable {
+  language: "de" | "en";
+  channel: "whatsapp" | "mail";
+  /** The mail's; null for WhatsApp. */
+  subject: string | null;
+  text: string;
+}
+
 export type DB = {
   customers: CustomersTable;
   models: ModelsTable;
@@ -93,6 +101,7 @@ export type DB = {
   filaments: FilamentsTable;
   feedback: FeedbackTable;
   version_views: VersionViewsTable;
+  message_templates: MessageTemplatesTable;
 };
 
 export type CustomerRow = CustomersTable;
@@ -102,3 +111,4 @@ export type DrawingRow = DrawingsTable;
 export type SliceJobRow = SliceJobsTable;
 export type FilamentRow = FilamentsTable;
 export type FeedbackRow = FeedbackTable;
+export type MessageTemplateRow = MessageTemplatesTable;

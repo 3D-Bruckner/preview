@@ -11,7 +11,7 @@ preview's MCP server is at `<PUBLIC_URL>/mcp` (Streamable HTTP, POST only), for 
 - **The server's instructions** (`MCP_INSTRUCTIONS`) say what the app is, that customers never sign in, and that versions are uploaded with the REST multipart route (`POST /api/models/{id}/versions`) from the workshop, not over MCP; every version is visible on the customer's link at once.
 - **Links.** Every customer and model result carries `link_url` (`<PUBLIC_URL>/k/<token>` for a customer, `/k/<token>/<modelId>` for a model; null once the customer's link is revoked) and `admin_url` (`/customers/<id>`, `/models/<id>` in the web app).
 
-## The 21 tools
+## The 25 tools
 
 ### Customers
 
@@ -23,6 +23,15 @@ preview's MCP server is at `<PUBLIC_URL>/mcp` (Streamable HTTP, POST only), for 
 | `get_customer`    | `id`                                                   | the customer, with `link_url` (null when revoked)                                               | renew or revoke the link                                  |
 | `renew_link`      | `id`                                                   | the customer with the new `link_url`                                                            | the old link stopped working; send the new one            |
 | `revoke_link`     | `id`                                                   | the customer, `link_url` null                                                                   | nobody can open their page until `renew_link`             |
+| `delete_customer` | `id`                                                   | `id`, `models`: how many went with them                                                         | that it is for good, files and feedback included          |
+
+### Messages
+
+| Tool                     | Input                                                                                            | Returns                                                               | Guidance says                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `list_message_templates` | none                                                                                             | `templates`: one per language and channel, `text` null at the default | how to change or reset one; preview sends nothing itself   |
+| `set_message_template`   | `language`, `channel` (`whatsapp` or `mail`), `text` (with `{link}`, `{name}`), `subject` (mail) | the template                                                          | that every customer with this language gets it from now on |
+| `reset_message_template` | `language`, `channel`                                                                            | the template, `text` null                                             | that it is back at the default                             |
 
 ### Models and versions
 

@@ -115,4 +115,17 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // The operator's own texts for sending a customer their link (backend/messages.ts); no row: the app's default wording.
+    name: "message_templates",
+    sql: `
+      create table message_templates (
+        language text not null check (language in ('de', 'en')),
+        channel text not null check (channel in ('whatsapp', 'mail')),
+        subject text,
+        text text not null,
+        primary key (language, channel)
+      );
+    `,
+  },
 ];
