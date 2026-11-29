@@ -10,7 +10,7 @@ import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, 
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
-import { listMessageTemplates, resetMessageTemplate, setMessageTemplate } from "./messages";
+import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
 import { createModel, listModels, updateModel } from "./models";
 import type { Outcome, Reason } from "./outcome";
 import type { Runtime } from "./runtime";
@@ -24,6 +24,8 @@ import {
   feedbackSchema,
   markSeenSchema,
   messageInputSchema,
+  messageJson,
+  messagePatchSchema,
   messageSchema,
   filamentInputSchema,
   filamentJson,
@@ -73,7 +75,7 @@ const customerBody = (ctx: Runtime) => (c: Customer) => customerJson(ctx.config.
 
 const CUSTOMER_ID = { id: "The customer's id" };
 const MODEL_ID = { id: "The model's id" };
-const MESSAGE_ID = { language: "The customer's language: de or en", channel: "whatsapp or mail" };
+const MESSAGE_ID = { id: "The template's id" };
 const FILAMENT_ID = { id: "The filament's id" };
 
 /**
@@ -306,37 +308,48 @@ export const REST_OPS: Op<Runtime>[] = [
     path: "/message-templates",
     operationId: "listMessageTemplates",
     tool: "list_message_templates",
-    summary: "The texts a customer is sent their link with, per language and channel; a null text is the app's default",
+    summary: "The operator's message templates, in the order they were made",
     tag: "Messages",
     ok: { status: 200, description: "The templates", schema: z.object({ templates: z.array(messageSchema) }) },
     errors: [401],
-    handle: ({ ctx }) => ({ status: 200, body: { templates: listMessageTemplates(ctx) } }),
+    handle: ({ ctx }) => ({ status: 200, body: { templates: listMessageTemplates(ctx).map(messageJson) } }),
+  },
+  {
+    method: "POST",
+    path: "/message-templates",
+    operationId: "createMessageTemplate",
+    tool: "create_message_template",
+    summary: "Add a message template",
+    tag: "Messages",
+    body: messageInputSchema,
+    ok: { status: 201, description: "The new template", schema: messageSchema },
+    errors: [400, 401, 403, 409],
+    handle: ({ ctx, body }) => answer(createMessageTemplate(ctx, body as MessageInput), 201, messageJson),
   },
   {
     method: "PATCH",
-    path: "/message-templates/{language}/{channel}",
-    operationId: "setMessageTemplate",
-    tool: "set_message_template",
-    summary: "Set one language's and channel's text (and a mail's subject)",
+    path: "/message-templates/{id}",
+    operationId: "updateMessageTemplate",
+    tool: "update_message_template",
+    summary: "Change a message template; only what is given changes",
     tag: "Messages",
     params: MESSAGE_ID,
-    body: messageInputSchema,
+    body: messagePatchSchema,
     ok: { status: 200, description: "The template", schema: messageSchema },
-    errors: [400, 401, 403],
-    handle: ({ ctx, params, body }) =>
-      answer(setMessageTemplate(ctx, { ...(body as { subject?: string; text: string }), language: params.language!, channel: params.channel! }), 200, (m) => m),
+    errors: [400, 401, 403, 404, 409],
+    handle: ({ ctx, params, body }) => answer(updateMessageTemplate(ctx, params.id!, body as Partial<MessageInput>), 200, messageJson),
   },
   {
     method: "DELETE",
-    path: "/message-templates/{language}/{channel}",
-    operationId: "resetMessageTemplate",
-    tool: "reset_message_template",
-    summary: "Put one language's and channel's text back to the app's default",
+    path: "/message-templates/{id}",
+    operationId: "deleteMessageTemplate",
+    tool: "delete_message_template",
+    summary: "Delete a message template",
     tag: "Messages",
     params: MESSAGE_ID,
-    ok: { status: 200, description: "The template, at its default", schema: messageSchema },
-    errors: [400, 401, 403],
-    handle: ({ ctx, params }) => answer(resetMessageTemplate(ctx, params.language!, params.channel!), 200, (m) => m),
+    ok: { status: 200, description: "Which was deleted", schema: z.object({ id: z.string() }) },
+    errors: [401, 403, 404],
+    handle: ({ ctx, params }) => answer(deleteMessageTemplate(ctx, params.id!), 200, (d) => d),
   },
   // Feedback
   {

@@ -38,7 +38,7 @@ export { healthResponse } from "./health";
 export { log } from "./log";
 export { MCP_INSTRUCTIONS, mcpContext } from "./mcp";
 export { fillMessage } from "./messagefill";
-export { listMessageTemplates, resetMessageTemplate, setMessageTemplate, type Channel, type MessageTemplate } from "./messages";
+export { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageTemplate } from "./messages";
 export { createModel, getModel, listModels, updateModel, type Model } from "./models";
 export type { Outcome, Reason } from "./outcome";
 export { OPEN_API, REST_OPS } from "./rest";

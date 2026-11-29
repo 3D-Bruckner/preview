@@ -254,15 +254,17 @@ describe("deleting a customer and the message templates", () => {
     expect(await refusal("delete_customer", { id: c.id }, me)).toMatch(/No customer/);
   });
 
-  it("set_message_template and reset_message_template change what list_message_templates answers", async () => {
+  it("create, update and delete_message_template change what list_message_templates answers", async () => {
     const me = await owner();
-    const at = { language: "de", channel: "whatsapp" };
-    expect(await refusal("set_message_template", { ...at, text: "Hallo" }, me)).toMatch(/\{link\}/);
-    await tool("set_message_template", { ...at, text: "Servus {link}" }, me);
-    const list = async () => (await tool<{ templates: { text: string | null }[] }>("list_message_templates", {}, me)).templates.map((m) => m.text);
-    expect(await list()).toEqual(["Servus {link}", null, null, null]);
-    await tool("reset_message_template", at, me);
-    expect(await list()).toEqual([null, null, null, null]);
+    expect(said(await tool("list_message_templates", {}, me))).toMatch(/None yet/);
+    const m = await tool<{ id: string }>("create_message_template", { name: "Erster Link", text: "Servus {link}" }, me);
+    expect(await refusal("create_message_template", { name: "Erster Link", text: "x" }, me)).toMatch(/already/);
+    expect(said(await tool("create_message_template", { name: "Abholung", text: "Fertig" }, me))).toMatch(/no \{link\}/);
+    expect(await tool("update_message_template", { id: m.id, subject: "Neu" }, me)).toMatchObject({ subject: "Neu", text: "Servus {link}" });
+    await tool("delete_message_template", { id: m.id }, me);
+    const left = await tool<{ templates: { name: string }[] }>("list_message_templates", {}, me);
+    expect(left.templates.map((x) => x.name)).toEqual(["Abholung"]);
+    expect(await refusal("delete_message_template", { id: m.id }, me)).toMatch(/No message template/);
   });
 });
 

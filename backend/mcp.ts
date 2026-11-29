@@ -10,7 +10,7 @@ import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, 
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
-import { listMessageTemplates, resetMessageTemplate, setMessageTemplate } from "./messages";
+import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
 import { createModel, listModels, updateModel } from "./models";
 import type { Outcome } from "./outcome";
 import type { Runtime } from "./runtime";
@@ -24,8 +24,9 @@ import {
   feedbackJson,
   feedbackSchema,
   markSeenSchema,
-  messageIdSchema,
   messageInputSchema,
+  messageJson,
+  messagePatchSchema,
   messageSchema,
   filamentInputSchema,
   filamentJson,
@@ -338,37 +339,63 @@ export function mcpTools(rt: Runtime): Tool[] {
     defineTool({
       name: "list_message_templates",
       description:
-        "The texts the operator sends a customer their link with, one per language and channel (whatsapp, mail). A null text means the app's default wording.",
+        "The operator's message templates, in the order they were made: named texts to send a customer their link with, picked and edited on the customer's page in the web app.",
       input: z.object({}),
       output: z.object({ templates: z.array(messageSchema) }),
       annotations: READ,
-      handle: async () => ({
-        templates: listMessageTemplates(rt),
-        guidance: ["set_message_template changes one; reset_message_template puts it back to the app's default. preview itself sends nothing."],
-      }),
-    }),
-    defineTool({
-      name: "set_message_template",
-      description: "Set the text a customer is sent their link with, for one language and channel. It must contain {link}; {name} is their first name.",
-      input: messageInputSchema.extend(messageIdSchema.shape),
-      output: messageSchema,
-      annotations: WRITE,
-      handle: async (input) => {
-        const m = setMessageTemplate(rt, input);
-        if (!m.ok) return refused(m);
-        return { ...m.value, guidance: ["The WhatsApp and mail buttons on every customer with this language use it from now on."] };
+      handle: async () => {
+        const list = listMessageTemplates(rt);
+        return {
+          templates: list.map(messageJson),
+          guidance: [
+            list.length === 0
+              ? "None yet: the customer's page offers the app's own wording. create_message_template adds the first."
+              : "A customer's page starts with the first one. preview itself sends nothing.",
+          ],
+        };
       },
     }),
     defineTool({
-      name: "reset_message_template",
-      description: "Put the text for one language and channel back to the app's default wording; the operator's own text is lost.",
-      input: messageIdSchema,
+      name: "create_message_template",
+      description: "Add a message template. In its text and subject {name} becomes the customer's first name and {link} their link.",
+      input: messageInputSchema,
       output: messageSchema,
-      annotations: DELETE,
-      handle: async ({ language, channel }) => {
-        const m = resetMessageTemplate(rt, language, channel);
+      annotations: WRITE,
+      handle: async (input) => {
+        const m = createMessageTemplate(rt, input as MessageInput);
         if (!m.ok) return refused(m);
-        return { ...m.value, guidance: ["Back to the app's default wording."] };
+        return {
+          ...messageJson(m.value),
+          guidance: [
+            m.value.text.includes("{link}")
+              ? "It can be picked on every customer's page now."
+              : "It can be picked now; its text has no {link}, so the customer's link isn't in it.",
+          ],
+        };
+      },
+    }),
+    defineTool({
+      name: "update_message_template",
+      description: "Change a message template; only what is given changes.",
+      input: messagePatchSchema.extend({ id: z.string().min(1).describe("The template's id (list_message_templates).") }),
+      output: messageSchema,
+      annotations: WRITE,
+      handle: async ({ id, ...patch }) => {
+        const m = updateMessageTemplate(rt, id, patch);
+        if (!m.ok) return refused(m);
+        return { ...messageJson(m.value), guidance: ["Changed; messages already sent are as they were."] };
+      },
+    }),
+    defineTool({
+      name: "delete_message_template",
+      description: "Delete a message template; its text is lost.",
+      input: z.object({ id: z.string().min(1).describe("The template's id (list_message_templates).") }),
+      output: z.object({ id: z.string() }),
+      annotations: DELETE,
+      handle: async ({ id }) => {
+        const d = deleteMessageTemplate(rt, id);
+        if (!d.ok) return refused(d);
+        return { ...d.value, guidance: ["Deleted; with none left, the customer's page offers the app's own wording."] };
       },
     }),
     // Feedback

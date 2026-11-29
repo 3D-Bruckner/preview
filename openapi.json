@@ -986,7 +986,7 @@
     "/message-templates": {
       "get": {
         "operationId": "listMessageTemplates",
-        "summary": "The texts a customer is sent their link with, per language and channel; a null text is the app's default",
+        "summary": "The operator's message templates, in the order they were made",
         "description": "The REST counterpart of the MCP tool `list_message_templates`.",
         "tags": ["Messages"],
         "security": [{ "bearer": [] }],
@@ -1003,12 +1003,13 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "language": { "type": "string", "enum": ["de", "en"], "description": "The customer's language." },
-                          "channel": { "type": "string", "enum": ["whatsapp", "mail"] },
-                          "subject": { "description": "The mail's subject; null for WhatsApp and for the default.", "type": ["string", "null"] },
-                          "text": { "description": "null: the app's default wording.", "type": ["string", "null"] }
+                          "id": { "type": "string", "minLength": 1 },
+                          "name": { "type": "string" },
+                          "subject": { "type": "string" },
+                          "text": { "type": "string" },
+                          "created_at": { "type": "string" }
                         },
-                        "required": ["language", "channel", "subject", "text"],
+                        "required": ["id", "name", "subject", "text", "created_at"],
                         "additionalProperties": false
                       }
                     }
@@ -1024,19 +1025,13 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           }
         }
-      }
-    },
-    "/message-templates/{language}/{channel}": {
-      "patch": {
-        "operationId": "setMessageTemplate",
-        "summary": "Set one language's and channel's text (and a mail's subject)",
-        "description": "The REST counterpart of the MCP tool `set_message_template`.",
+      },
+      "post": {
+        "operationId": "createMessageTemplate",
+        "summary": "Add a message template",
+        "description": "The REST counterpart of the MCP tool `create_message_template`.",
         "tags": ["Messages"],
         "security": [{ "bearer": [] }],
-        "parameters": [
-          { "name": "language", "in": "path", "required": true, "description": "The customer's language: de or en", "schema": { "type": "string" } },
-          { "name": "channel", "in": "path", "required": true, "description": "whatsapp or mail", "schema": { "type": "string" } }
-        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1044,14 +1039,87 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "subject": { "description": "The mail's subject, one line; needed for mail, ignored for WhatsApp.", "type": "string", "maxLength": 150 },
+                  "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "What the operator picks it by; no two share one." },
+                  "subject": { "description": "The mail's subject, one line; WhatsApp has none.", "type": "string", "maxLength": 150 },
                   "text": {
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 2000,
-                    "description": "The message. {link} (required) becomes the customer's link, {name} their first name."
+                    "description": "The message, free text. {name} becomes the customer's first name, {link} their link."
                   }
                 },
-                "required": ["text"]
+                "required": ["name", "text"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1 },
+                    "name": { "type": "string" },
+                    "subject": { "type": "string" },
+                    "text": { "type": "string" },
+                    "created_at": { "type": "string" }
+                  },
+                  "required": ["id", "name", "subject", "text", "created_at"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request can't be read, or a value in it is not acceptable (`invalid_input`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "409": {
+            "description": "The request conflicts with the current state of the thing, such as a name that is taken (`conflict`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "413": {
+            "description": "The request body is larger than 256 KiB (`too_large`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/message-templates/{id}": {
+      "patch": {
+        "operationId": "updateMessageTemplate",
+        "summary": "Change a message template; only what is given changes",
+        "description": "The REST counterpart of the MCP tool `update_message_template`.",
+        "tags": ["Messages"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The template's id", "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "What the operator picks it by; no two share one." },
+                  "subject": { "description": "The mail's subject, one line; WhatsApp has none.", "type": "string", "maxLength": 150 },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "The message, free text. {name} becomes the customer's first name, {link} their link."
+                  }
+                }
               }
             }
           }
@@ -1064,12 +1132,13 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "language": { "type": "string", "enum": ["de", "en"], "description": "The customer's language." },
-                    "channel": { "type": "string", "enum": ["whatsapp", "mail"] },
-                    "subject": { "description": "The mail's subject; null for WhatsApp and for the default.", "type": ["string", "null"] },
-                    "text": { "description": "null: the app's default wording.", "type": ["string", "null"] }
+                    "id": { "type": "string", "minLength": 1 },
+                    "name": { "type": "string" },
+                    "subject": { "type": "string" },
+                    "text": { "type": "string" },
+                    "created_at": { "type": "string" }
                   },
-                  "required": ["language", "channel", "subject", "text"],
+                  "required": ["id", "name", "subject", "text", "created_at"],
                   "additionalProperties": false
                 }
               }
@@ -1085,6 +1154,11 @@
           },
           "403": {
             "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": {
+            "description": "The request conflicts with the current state of the thing, such as a name that is taken (`conflict`)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "413": {
@@ -1094,37 +1168,20 @@
         }
       },
       "delete": {
-        "operationId": "resetMessageTemplate",
-        "summary": "Put one language's and channel's text back to the app's default",
-        "description": "The REST counterpart of the MCP tool `reset_message_template`.",
+        "operationId": "deleteMessageTemplate",
+        "summary": "Delete a message template",
+        "description": "The REST counterpart of the MCP tool `delete_message_template`.",
         "tags": ["Messages"],
         "security": [{ "bearer": [] }],
-        "parameters": [
-          { "name": "language", "in": "path", "required": true, "description": "The customer's language: de or en", "schema": { "type": "string" } },
-          { "name": "channel", "in": "path", "required": true, "description": "whatsapp or mail", "schema": { "type": "string" } }
-        ],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The template's id", "schema": { "type": "string" } }],
         "responses": {
           "200": {
-            "description": "The template, at its default",
+            "description": "Which was deleted",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "language": { "type": "string", "enum": ["de", "en"], "description": "The customer's language." },
-                    "channel": { "type": "string", "enum": ["whatsapp", "mail"] },
-                    "subject": { "description": "The mail's subject; null for WhatsApp and for the default.", "type": ["string", "null"] },
-                    "text": { "description": "null: the app's default wording.", "type": ["string", "null"] }
-                  },
-                  "required": ["language", "channel", "subject", "text"],
-                  "additionalProperties": false
-                }
+                "schema": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"], "additionalProperties": false }
               }
             }
-          },
-          "400": {
-            "description": "The request can't be read, or a value in it is not acceptable (`invalid_input`)",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "401": {
             "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
@@ -1133,7 +1190,8 @@
           "403": {
             "description": "The token's scope is `read`, and this changes something (`forbidden`)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
-          }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
       }
     },

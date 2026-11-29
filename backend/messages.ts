@@ -1,59 +1,68 @@
-// The operator's texts for sending a customer their link, per language and channel. Only what the operator changed is stored; the default
-// wording is the frontend's (components/copy), so a template without a row is null here.
-import { invalid, ok, type Outcome } from "./outcome";
-import type { Language } from "./customers";
+// The operator's message templates: texts they named and wrote, to send a customer their link with. Free text: {name} and {link} are filled
+// in where they stand (messagefill.ts), neither is required. Without any, the customer's page offers the app's own wording (components/copy).
+import { randomUUID } from "node:crypto";
+import type { MessageTemplateRow } from "./db";
+import { conflict, invalid, notFound, ok, type Outcome } from "./outcome";
 import { mutation, type Runtime } from "./runtime";
 
-export type Channel = "whatsapp" | "mail";
-/** `text` null: the app's default wording. `subject` is the mail's; WhatsApp has none. */
-export type MessageTemplate = { language: Language; channel: Channel; subject: string | null; text: string | null };
+/** `subject` is the mail's; WhatsApp has none. */
+export type MessageTemplate = { id: string; name: string; subject: string; text: string; createdAt: string };
+export type MessageInput = { name: string; subject?: string; text: string };
 
-const LANGUAGES: Language[] = ["de", "en"];
-const CHANNELS: Channel[] = ["whatsapp", "mail"];
-export const MESSAGE_TEXT_MAX = 2000;
+export const MESSAGE_NAME_MAX = 60;
 export const MESSAGE_SUBJECT_MAX = 150;
+export const MESSAGE_TEXT_MAX = 2000;
 
-function which(language: string, channel: string): Outcome<{ language: Language; channel: Channel }> {
-  const l = LANGUAGES.find((x) => x === language);
-  if (!l) return invalid(`language: one of ${LANGUAGES.join(", ")}`);
-  const c = CHANNELS.find((x) => x === channel);
-  return c ? ok({ language: l, channel: c }) : invalid(`channel: one of ${CHANNELS.join(", ")}`);
-}
+const template = (r: MessageTemplateRow): MessageTemplate => ({ id: r.id, name: r.name, subject: r.subject, text: r.text, createdAt: r.created_at });
 
-/** Every language's and channel's template, in a fixed order. */
-export function listMessageTemplates(rt: Runtime): MessageTemplate[] {
-  const rows = rt.store.messageTemplates();
-  return LANGUAGES.flatMap((language) =>
-    CHANNELS.map((channel) => rows.find((r) => r.language === language && r.channel === channel) ?? { language, channel, subject: null, text: null }),
-  );
-}
-
-export function setMessageTemplate(rt: Runtime, input: { language: string; channel: string; subject?: string; text: string }): Outcome<MessageTemplate> {
-  const w = which(input.language, input.channel);
-  if (!w.ok) return w;
-  // A form sends its line breaks as CRLF.
-  const text = input.text.replace(/\r\n?/g, "\n").trim();
-  if (text.length > MESSAGE_TEXT_MAX) return invalid(`text: at most ${MESSAGE_TEXT_MAX} characters`);
-  if (!text.includes("{link}")) return invalid("text: must contain {link}, where the customer's link goes");
-  let subject: string | null = null;
-  if (w.value.channel === "mail") {
-    subject = (input.subject ?? "").trim();
-    if (subject === "" || subject.length > MESSAGE_SUBJECT_MAX || /[\r\n]/.test(subject))
-      return invalid(`subject: one line of 1 to ${MESSAGE_SUBJECT_MAX} characters`);
+/** The patch as columns, checked; what is not given stays. */
+function columns(input: Partial<MessageInput>): Outcome<{ name?: string; subject?: string; text?: string }> {
+  const set: { name?: string; subject?: string; text?: string } = {};
+  if (input.name !== undefined) {
+    set.name = input.name.trim();
+    if (set.name === "" || set.name.length > MESSAGE_NAME_MAX) return invalid(`name: 1 to ${MESSAGE_NAME_MAX} characters`);
   }
-  const row = { ...w.value, subject, text };
+  if (input.subject !== undefined) {
+    set.subject = input.subject.trim();
+    if (set.subject.length > MESSAGE_SUBJECT_MAX || /[\r\n]/.test(set.subject))
+      return invalid(`subject: one line of at most ${MESSAGE_SUBJECT_MAX} characters`);
+  }
+  if (input.text !== undefined) {
+    // A form sends its line breaks as CRLF.
+    set.text = input.text.replace(/\r\n?/g, "\n").trim();
+    if (set.text === "" || set.text.length > MESSAGE_TEXT_MAX) return invalid(`text: 1 to ${MESSAGE_TEXT_MAX} characters`);
+  }
+  return ok(set);
+}
+
+/** Every template in the order they were made; the first is the one a customer's page starts with. */
+export const listMessageTemplates = (rt: Runtime): MessageTemplate[] => rt.store.messageTemplates().map(template);
+
+/** Names tell templates apart in the dropdown, so no two share one. */
+const taken = (rt: Runtime, name: string | undefined, except?: string) => rt.store.messageTemplates().some((m) => m.name === name && m.id !== except);
+
+export function createMessageTemplate(rt: Runtime, input: MessageInput): Outcome<MessageTemplate> {
+  const set = columns(input);
+  if (!set.ok) return set;
   return mutation(rt, () => {
-    rt.store.putMessageTemplate(row);
-    return ok(row);
+    if (taken(rt, set.value.name)) return conflict(`name: there is a template "${set.value.name}" already`);
+    const row = { id: randomUUID(), name: set.value.name!, subject: set.value.subject ?? "", text: set.value.text!, created_at: rt.clock().toISOString() };
+    rt.store.insertMessageTemplate(row);
+    return ok(template(row));
   });
 }
 
-/** Back to the app's default wording; one that is at the default already stays there. */
-export function resetMessageTemplate(rt: Runtime, language: string, channel: string): Outcome<MessageTemplate> {
-  const w = which(language, channel);
-  if (!w.ok) return w;
+export function updateMessageTemplate(rt: Runtime, id: string, patch: Partial<MessageInput>): Outcome<MessageTemplate> {
+  const set = columns(patch);
+  if (!set.ok) return set;
   return mutation(rt, () => {
-    rt.store.deleteMessageTemplate(w.value.language, w.value.channel);
-    return ok({ ...w.value, subject: null, text: null });
+    if (!rt.store.messageTemplate(id)) return notFound(`No message template ${id}.`);
+    if (taken(rt, set.value.name, id)) return conflict(`name: there is a template "${set.value.name}" already`);
+    rt.store.updateMessageTemplate(id, set.value);
+    return ok(template(rt.store.messageTemplate(id)!));
   });
+}
+
+export function deleteMessageTemplate(rt: Runtime, id: string): Outcome<{ id: string }> {
+  return mutation(rt, () => (rt.store.deleteMessageTemplate(id) ? ok({ id }) : notFound(`No message template ${id}.`)));
 }

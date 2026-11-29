@@ -85,11 +85,12 @@ export interface VersionViewsTable {
 }
 
 export interface MessageTemplatesTable {
-  language: "de" | "en";
-  channel: "whatsapp" | "mail";
-  /** The mail's; null for WhatsApp. */
-  subject: string | null;
+  id: string;
+  name: string;
+  /** The mail's; empty when it has none. */
+  subject: string;
   text: string;
+  created_at: string;
 }
 
 export type DB = {

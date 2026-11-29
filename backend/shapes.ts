@@ -4,7 +4,7 @@ import * as z from "zod";
 import { getCustomer, type Customer } from "./customers";
 import type { Feedback } from "./feedback";
 import { FILAMENT_MATERIAL_MAX, FILAMENT_NAME_MAX, type Filament } from "./filaments";
-import { MESSAGE_SUBJECT_MAX, MESSAGE_TEXT_MAX } from "./messages";
+import { MESSAGE_NAME_MAX, MESSAGE_SUBJECT_MAX, MESSAGE_TEXT_MAX, type MessageTemplate } from "./messages";
 import type { Model } from "./models";
 import type { Runtime } from "./runtime";
 import type { Version } from "./versions";
@@ -147,18 +147,22 @@ export function modelOf(rt: Runtime, m: Model): z.infer<typeof modelSchema> {
 // ---- Message templates
 
 export const messageInputSchema = z.object({
-  subject: z.string().max(MESSAGE_SUBJECT_MAX).optional().describe("The mail's subject, one line; needed for mail, ignored for WhatsApp."),
-  text: z.string().max(MESSAGE_TEXT_MAX).describe("The message. {link} (required) becomes the customer's link, {name} their first name."),
+  name: z.string().trim().min(1).max(MESSAGE_NAME_MAX).describe("What the operator picks it by; no two share one."),
+  subject: z.string().max(MESSAGE_SUBJECT_MAX).optional().describe("The mail's subject, one line; WhatsApp has none."),
+  text: z.string().trim().min(1).max(MESSAGE_TEXT_MAX).describe("The message, free text. {name} becomes the customer's first name, {link} their link."),
 });
 
-export const messageSchema = z.object({
-  language: z.enum(["de", "en"]).describe("The customer's language."),
-  channel: z.enum(["whatsapp", "mail"]),
-  subject: z.string().nullable().describe("The mail's subject; null for WhatsApp and for the default."),
-  text: z.string().nullable().describe("null: the app's default wording."),
-});
+export const messagePatchSchema = messageInputSchema.partial();
 
-export const messageIdSchema = messageSchema.pick({ language: true, channel: true });
+export const messageSchema = z.object({ id: ID, name: z.string(), subject: z.string(), text: z.string(), created_at: z.string() });
+
+export const messageJson = (m: MessageTemplate): z.infer<typeof messageSchema> => ({
+  id: m.id,
+  name: m.name,
+  subject: m.subject,
+  text: m.text,
+  created_at: m.createdAt,
+});
 
 // ---- Filaments
 

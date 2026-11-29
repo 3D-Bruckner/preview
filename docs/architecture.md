@@ -44,7 +44,7 @@ The operator keeps one list of **filaments** (`backend/filaments.ts`, table `fil
 
 ## Messages and deleting a customer
 
-The WhatsApp and Mail buttons on a customer's page open a draft with the link; preview sends nothing. Its text is a template per language and channel: the app's default (`components/copy`) unless the operator set their own in the settings or over MCP and REST (`backend/messages.ts`, table `message_templates`, rows only for what was changed). `{link}` is required, `{name}` is the customer's first name (`fillMessage`).
+The operator keeps any number of message templates (`backend/messages.ts`, table `message_templates`: name, subject, text), edited in the settings and over MCP and REST. A customer's page has a dropdown of them; the picked one, with `{name}` (the first name) and `{link}` filled in (`fillMessage`), fills a subject and a text that can be edited for that one message, and WhatsApp and Mail open a draft with it. preview sends nothing and keeps nothing of it. Without templates the dropdown offers the app's wording in the customer's language (`components/copy`).
 
 `deleteCustomer` deletes a customer for good: rows in one transaction (versions, drawings, slicing, views and feedback by their foreign keys), then each model's folder under `files/`.
 

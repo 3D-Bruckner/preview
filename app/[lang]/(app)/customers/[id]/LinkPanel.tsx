@@ -1,12 +1,12 @@
 "use client";
-import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useCopy } from "@/components/CopyProvider";
 import { ConfirmDialog } from "@/components/Dialog";
-import { ChatIcon, CopyIcon, MailIcon, OpenLinkIcon, RenewIcon } from "@/components/icons";
+import { CopyIcon, OpenLinkIcon, RenewIcon } from "@/components/icons";
 import { Notice } from "@/components/Notice";
 import { ui } from "@/components/ui";
 import { renewCustomerLink, revokeCustomerLink, type Result } from "../../actions";
+import { SendMessage, type Message } from "./SendMessage";
 
 type Confirming = "renew" | "revoke" | null;
 
@@ -15,20 +15,20 @@ const small = "min-h-10 px-3 text-sm";
 /**
  * The customer's link box: the link in full (stored in clear so it can be copied at any time), Link kopieren (says it copied), Öffnen (a new
  * tab; the operator is signed in there, so the look is not counted as the customer's), Neuer Link and, smaller, Link sperren, each asking
- * first. Under it the ways Marcel sends it himself: WhatsApp and mail, with the operator's texts in the customer's language (`share`; settings), and when
+ * first. Under it the ways Marcel sends it himself: WhatsApp and mail, with a template's text that can be edited (SendMessage), and when
  * the customer last opened it (`seen`).
  */
 export function LinkPanel({
   customerId,
   name,
   url,
-  share,
+  messages,
   seen,
 }: {
   customerId: string;
   name: string;
   url: string | null;
-  share: { whatsApp: string; mail: { subject: string; text: string } } | null;
+  messages: Message[];
   seen: string;
 }) {
   const t = useCopy();
@@ -88,42 +88,8 @@ export function LinkPanel({
               </button>
             </div>
           </div>
-          {share && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium">{c.sendTo(name)}</span>
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(share.whatsApp)}`}
-                target="_blank"
-                rel="noreferrer"
-                className={`${ui.secondary} min-h-9 px-3 text-sm`}
-              >
-                <ChatIcon aria-hidden="true" className={ui.iconSize} />
-                {c.whatsApp}
-              </a>
-              <a
-                href={`mailto:?subject=${encodeURIComponent(share.mail.subject)}&body=${encodeURIComponent(share.mail.text.replaceAll("\n", "\r\n"))}`}
-                className={`${ui.secondary} min-h-9 px-3 text-sm`}
-              >
-                <MailIcon aria-hidden="true" className={ui.iconSize} />
-                {c.mail}
-              </a>
-              <Link href="/settings#messages" className="underline underline-offset-3">
-                {c.editMessages}
-              </Link>
-              {share.whatsApp === share.mail.text ? (
-                <q className="basis-full break-words whitespace-pre-line text-muted italic">{share.whatsApp}</q>
-              ) : (
-                [
-                  [c.whatsApp, share.whatsApp],
-                  [c.mail, share.mail.text],
-                ].map(([label, text]) => (
-                  <p key={label} className="basis-full break-words whitespace-pre-line text-muted">
-                    <span className="font-medium">{label}</span> <q className="italic">{text}</q>
-                  </p>
-                ))
-              )}
-            </div>
-          )}
+          {/* Started over when a name, the link or a template changes: the texts have them filled in. */}
+          <SendMessage key={JSON.stringify(messages)} name={name} messages={messages} />
           <p className="mt-3 text-sm text-muted">
             {c.linkHint} {seen}
           </p>

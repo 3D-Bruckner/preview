@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/settings">
   return { title: copyFor((await params).lang).settings.title };
 }
 
-// The filaments customers can pick (backend/filaments.ts), the texts their link is sent with (backend/messages.ts), and the API tokens (made, listed with their last use, revoked; a new one shown once), the kit's.
+// The filaments customers can pick (backend/filaments.ts), the message templates (backend/messages.ts), and the API tokens (made, listed with their last use, revoked; a new one shown once), the kit's.
 export default async function SettingsPage({ params }: PageProps<"/[lang]/settings">) {
   const person = await requirePerson("/settings");
   const lang = (await params).lang;
@@ -48,18 +48,7 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/settin
         />
       </div>
       <div id="messages" className="scroll-mt-4">
-        <Messages
-          messages={listMessageTemplates(runtime()).map((m) => {
-            const standard = copyFor(m.language).admin.customer;
-            return {
-              language: m.language,
-              channel: m.channel,
-              subject: m.subject ?? standard.shareSubject,
-              text: m.text ?? standard.shareText,
-              own: m.text !== null,
-            };
-          })}
-        />
+        <Messages messages={listMessageTemplates(runtime()).map(({ id, name, subject, text }) => ({ id, name, subject, text }))} />
       </div>
       {/* The dev user has no session to end. */}
       {!person.id.startsWith("dev:") && <SignOut />}

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fillMessage } from "./messagefill";
-import { listMessageTemplates, MESSAGE_TEXT_MAX, resetMessageTemplate, setMessageTemplate } from "./messages";
+import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, MESSAGE_TEXT_MAX, updateMessageTemplate } from "./messages";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 
 let rt: TestRuntime;
@@ -9,40 +9,42 @@ beforeEach(() => {
 });
 afterEach(() => rt.store.close());
 
+const make = (name: string, text = "{link}") => {
+  const m = createMessageTemplate(rt, { name, text });
+  if (!m.ok) throw new Error(m.message);
+  return m.value;
+};
+
 describe("message templates", () => {
-  it("lists all four, null until one is set, and sets one in place", () => {
-    expect(listMessageTemplates(rt).map((m) => [m.language, m.channel, m.text])).toEqual([
-      ["de", "whatsapp", null],
-      ["de", "mail", null],
-      ["en", "whatsapp", null],
-      ["en", "mail", null],
+  it("keeps any number in the order they were made, trimmed, with or without placeholders and a subject", () => {
+    expect(listMessageTemplates(rt)).toEqual([]);
+    make("Zweite Version", " Servus {name}\r\n{link} ");
+    make("Abholung", "Kannst du abholen.");
+    expect(listMessageTemplates(rt).map((m) => [m.name, m.subject, m.text])).toEqual([
+      ["Zweite Version", "", "Servus {name}\n{link}"],
+      ["Abholung", "", "Kannst du abholen."],
     ]);
-    for (const text of ["Alt {link}", " Servus {name}\r\n{link} "])
-      expect(setMessageTemplate(rt, { language: "de", channel: "mail", subject: " Neu ", text })).toMatchObject({ ok: true });
-    expect(listMessageTemplates(rt)[1]).toMatchObject({ subject: "Neu", text: "Servus {name}\n{link}" });
-    expect(listMessageTemplates(rt)[3]).toMatchObject({ subject: null, text: null });
   });
 
-  it("refuses a text without the link, an over-long one, a mail without a one-line subject, and an unknown language or channel", () => {
-    const good = { language: "de", channel: "mail", subject: "S", text: "{link}" };
-    for (const bad of [
-      { text: "Hallo {name}" },
-      { text: `{link}${"x".repeat(MESSAGE_TEXT_MAX)}` },
-      { subject: " " },
-      { subject: undefined },
-      { subject: "a\nb" },
-      { language: "fr" },
-      { channel: "sms" },
-    ])
-      expect(setMessageTemplate(rt, { ...good, ...bad })).toMatchObject({ ok: false, reason: "invalid" });
-    expect(listMessageTemplates(rt).every((m) => m.text === null)).toBe(true);
+  it("changes only what is given, and deletes", () => {
+    const m = make("A");
+    expect(updateMessageTemplate(rt, m.id, { subject: " Neu " })).toMatchObject({ ok: true, value: { name: "A", subject: "Neu", text: "{link}" } });
+    expect(updateMessageTemplate(rt, m.id, { name: "A", subject: "" })).toMatchObject({ ok: true, value: { subject: "" } });
+    expect(deleteMessageTemplate(rt, m.id)).toMatchObject({ ok: true });
+    expect(deleteMessageTemplate(rt, m.id)).toMatchObject({ ok: false, reason: "not_found" });
+    expect(updateMessageTemplate(rt, m.id, {})).toMatchObject({ ok: false, reason: "not_found" });
   });
 
-  it("keeps no subject for WhatsApp, and goes back to the default", () => {
-    expect(setMessageTemplate(rt, { language: "en", channel: "whatsapp", subject: "S", text: "{link}" })).toMatchObject({ ok: true, value: { subject: null } });
-    expect(resetMessageTemplate(rt, "en", "whatsapp")).toMatchObject({ ok: true, value: { text: null } });
-    expect(resetMessageTemplate(rt, "en", "whatsapp")).toMatchObject({ ok: true });
-    expect(resetMessageTemplate(rt, "en", "sms")).toMatchObject({ ok: false, reason: "invalid" });
+  it("refuses a missing name or text, an over-long text, a subject of two lines, and a name that is taken", () => {
+    const m = make("A");
+    make("B");
+    for (const bad of [{ name: " " }, { name: "x".repeat(61) }, { text: " " }, { text: "x".repeat(MESSAGE_TEXT_MAX + 1) }, { subject: "a\nb" }]) {
+      expect(createMessageTemplate(rt, { name: "C", text: "t", ...bad })).toMatchObject({ ok: false, reason: "invalid" });
+      expect(updateMessageTemplate(rt, m.id, bad)).toMatchObject({ ok: false, reason: "invalid" });
+    }
+    expect(createMessageTemplate(rt, { name: "B", text: "t" })).toMatchObject({ ok: false, reason: "conflict" });
+    expect(updateMessageTemplate(rt, m.id, { name: "B" })).toMatchObject({ ok: false, reason: "conflict" });
+    expect(listMessageTemplates(rt).map((x) => x.name)).toEqual(["A", "B"]);
   });
 
   it("fills every placeholder once, leaving what a name brings along as it is", () => {

@@ -41,15 +41,13 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
     return { model: m, newest, seen: modelSeenAt(rt, m.id), feedback: own.length, unseen: own.filter((f) => !f.seenAt).length };
   });
   const url = c.link ? `${rt.config.publicUrl}/k/${c.link}` : null;
-  // The message goes to the customer, so it is in their language.
+  // The app's wording goes to the customer, so it is in their language.
   const theirs = copyFor(c.language).admin.customer;
   const first = c.name.split(/\s+/)[0] ?? c.name;
-  const templates = listMessageTemplates(rt).filter((m) => m.language === c.language);
-  const message = (channel: "whatsapp" | "mail") => {
-    const own = templates.find((m) => m.channel === channel);
-    const fill = (text: string) => fillMessage(text, { name: first, link: url ?? "" });
-    return { subject: fill(own?.subject ?? theirs.shareSubject), text: fill(own?.text ?? theirs.shareText) };
-  };
+  const own = listMessageTemplates(rt);
+  // Without templates of the operator's own, the app's wording.
+  const templates = own.length > 0 ? own : [{ id: "standard", name: t.standardTemplate, subject: theirs.shareSubject, text: theirs.shareText }];
+  const fill = (text: string) => fillMessage(text, { name: first, link: url ?? "" });
   return (
     <div className={split}>
       <div className="hidden md:block">
@@ -72,7 +70,7 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
           customerId={c.id}
           name={first}
           url={url}
-          share={url ? { whatsApp: message("whatsapp").text, mail: message("mail") } : null}
+          messages={templates.map((m) => ({ id: m.id, name: m.name, subject: fill(m.subject), text: fill(m.text) }))}
           seen={c.lastSeenAt ? t.seen(first, formatSeen(lang, c.lastSeenAt)) : t.neverSeen(first)}
         />
         <section aria-labelledby="models" className="border-t border-border">
