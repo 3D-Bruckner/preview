@@ -316,7 +316,16 @@ export const en = {
       withPicks: "with your colours",
       picksHint: "Grams per colour estimated from the size of the parts; time and weight are the model's.",
     },
-    dims: { title: "Dimensions", whole: "whole model", width: "Width", depth: "Depth", height: "Height", mm: "mm" },
+    dims: {
+      title: "Dimensions",
+      whole: "whole model",
+      plates: (n: number) => `on ${n} plates`,
+      pick: "These parts are printed on several plates, so together they have no dimensions. Pick parts of one plate in the list to measure them.",
+      width: "Width",
+      depth: "Depth",
+      height: "Height",
+      mm: "mm",
+    },
     newIn: (n: number) => `New in version ${n}:`,
     focusBar: {
       only: "Only",

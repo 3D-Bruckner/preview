@@ -314,7 +314,16 @@ export const de: Copy = {
       withPicks: "mit deinen Farben",
       picksHint: "Gramm je Farbe nach Größe der Teile geschätzt; Zeit und Gewicht sind die des Modells.",
     },
-    dims: { title: "Maße", whole: "ganzes Modell", width: "Breite", depth: "Tiefe", height: "Höhe", mm: "mm" },
+    dims: {
+      title: "Maße",
+      whole: "ganzes Modell",
+      plates: (n: number) => `auf ${n} Platten`,
+      pick: "Diese Teile werden auf mehreren Platten gedruckt, zusammen haben sie keine Maße. Wähle in der Liste Teile einer Platte, um sie zu messen.",
+      width: "Breite",
+      depth: "Tiefe",
+      height: "Höhe",
+      mm: "mm",
+    },
     newIn: (n: number) => `Neu in Version ${n}:`,
     focusBar: {
       only: "Nur",

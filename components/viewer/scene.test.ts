@@ -165,7 +165,8 @@ function plates() {
   return new Group().add(halter, spule);
 }
 const PLATES: Facts = {
-  reader: 2,
+  reader: 3,
+  plates: [],
   figures: null,
   unit: 1,
   items: ["2", "4"],

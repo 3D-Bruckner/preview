@@ -1,10 +1,10 @@
 // tagParts on a tree shaped as three's ThreeMFLoader builds it (checked against plates.3mf and SpoolBuddy in a browser): one child of the
 // root per build item, in order; in an object made of components one child per component, in order; a mesh object a group of meshes.
-import { BoxGeometry, BufferAttribute, Group, Loader, Mesh, MeshPhongMaterial, MeshStandardMaterial } from "three";
+import { Box3, BoxGeometry, BufferAttribute, Group, Loader, Mesh, MeshPhongMaterial, MeshStandardMaterial, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { Facts } from "@/backend/client";
 import { emptyFacts } from "@/backend/client";
-import { tagParts } from "./parts";
+import { packPlates, tagParts } from "./parts";
 
 const mesh = (colour?: number) =>
   new Mesh(new BoxGeometry(1, 1, 1), new MeshPhongMaterial(colour === undefined ? { name: Loader.DEFAULT_MATERIAL_NAME } : { color: colour }));
@@ -17,7 +17,8 @@ const composite = (n: number) => {
 
 /** plates.3mf's facts (backend/threemf/facts.test.ts). */
 const PLATES: Facts = {
-  reader: 2,
+  reader: 3,
+  plates: [],
   figures: null,
   unit: 1,
   items: ["2", "4"],
@@ -63,7 +64,8 @@ describe("tagParts", () => {
     painted.geometry.setAttribute("color", new BufferAttribute(new Float32Array(painted.geometry.attributes.position!.count * 3), 3));
     (painted.material as MeshPhongMaterial).vertexColors = true;
     const facts: Facts = {
-      reader: 2,
+      reader: 3,
+      plates: [],
       figures: null,
       unit: 1,
       items: ["1", "2"],
@@ -107,5 +109,52 @@ describe("forView", () => {
     expect(l("#101418")).toBeCloseTo(MIN_LIGHTNESS, 5);
     expect(forView("#d62828").getHexString()).toBe("d62828");
     expect(forView("#ffffff").getHexString()).toBe("ffffff");
+  });
+});
+
+describe("packPlates", () => {
+  // Three 20 mm boxes on three plates at a bed's spacing (350 mm), the third plate a row further on.
+  const project = () => {
+    const root = new Group();
+    for (const [x, y] of [
+      [0, 0],
+      [350, 0],
+      [0, -350],
+    ]) {
+      const item = new Group().add(new Mesh(new BoxGeometry(20, 20, 20)));
+      item.position.set(x!, y!, 10);
+      root.add(item);
+    }
+    return root;
+  };
+  const facts = (plates: Facts["plates"]): Facts => ({ ...emptyFacts(), items: ["1", "2", "3"], plates });
+  const span = (root: Group) => new Box3().setFromObject(root).getSize(new Vector3());
+
+  it("lays several plates close together, keeping each part's height and size", () => {
+    const root = project();
+    packPlates(
+      root,
+      facts([
+        { name: "A", objects: ["1"] },
+        { name: "B", objects: ["2"] },
+        { name: null, objects: ["3"] },
+      ]),
+    );
+    const s = span(root);
+    // Two columns, two rows, 10 % of a plate's 20 mm apart.
+    expect(s.x).toBeCloseTo(42, 5);
+    expect(s.y).toBeCloseTo(42, 5);
+    expect(s.z).toBeCloseTo(20, 5);
+    // Plate 1 at the back left.
+    expect(root.children[0]!.position.x).toBeLessThan(root.children[1]!.position.x);
+    expect(root.children[0]!.position.y).toBeGreaterThan(root.children[2]!.position.y);
+  });
+
+  it("leaves a file with one plate, or none, where it put it", () => {
+    for (const plates of [[], [{ name: null, objects: ["1", "2", "3"] }]]) {
+      const root = project();
+      packPlates(root, facts(plates));
+      expect(span(root).x).toBeCloseTo(370, 5);
+    }
   });
 });
