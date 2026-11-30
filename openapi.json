@@ -10,6 +10,7 @@
     { "name": "Customers", "description": "Who the models are for, and the link each opens their page by." },
     { "name": "Models", "description": "What a customer is shown, and its versions." },
     { "name": "Filaments", "description": "The operator's filaments: what a customer can pick for each part, and send back as a colour wish." },
+    { "name": "Messages", "description": "The texts the operator sends a customer their link with." },
     { "name": "Feedback", "description": "What customers sent back on a version: a comment and colour wishes." },
     { "name": "Tokens", "description": "The caller's own API tokens." }
   ],
@@ -38,7 +39,10 @@
                           "name": { "type": "string" },
                           "note": { "type": ["string", "null"] },
                           "language": { "type": "string", "enum": ["de", "en"] },
-                          "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                          "link_url": {
+                            "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                            "type": ["string", "null"]
+                          },
                           "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                           "created_at": { "type": "string" },
                           "last_seen_at": {
@@ -97,7 +101,10 @@
                     "name": { "type": "string" },
                     "note": { "type": ["string", "null"] },
                     "language": { "type": "string", "enum": ["de", "en"] },
-                    "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
                     "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                     "created_at": { "type": "string" },
                     "last_seen_at": {
@@ -150,7 +157,10 @@
                     "name": { "type": "string" },
                     "note": { "type": ["string", "null"] },
                     "language": { "type": "string", "enum": ["de", "en"] },
-                    "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
                     "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                     "created_at": { "type": "string" },
                     "last_seen_at": {
@@ -166,6 +176,38 @@
           },
           "401": {
             "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCustomer",
+        "summary": "Delete a customer for good, with their link, models, versions, files and feedback",
+        "description": "The REST counterpart of the MCP tool `delete_customer`.",
+        "tags": ["Customers"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The customer's id", "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "Who was deleted, and with how many models",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "id": { "type": "string" }, "models": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 } },
+                  "required": ["id", "models"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
@@ -205,7 +247,10 @@
                     "name": { "type": "string" },
                     "note": { "type": ["string", "null"] },
                     "language": { "type": "string", "enum": ["de", "en"] },
-                    "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
                     "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                     "created_at": { "type": "string" },
                     "last_seen_at": {
@@ -259,7 +304,10 @@
                     "name": { "type": "string" },
                     "note": { "type": ["string", "null"] },
                     "language": { "type": "string", "enum": ["de", "en"] },
-                    "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
                     "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                     "created_at": { "type": "string" },
                     "last_seen_at": {
@@ -284,6 +332,79 @@
           "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
         }
       },
+      "patch": {
+        "operationId": "setLinkName",
+        "summary": "Give the customer an address of your choice in place of their link; the old one stops working, and the new one can be guessed",
+        "description": "The REST counterpart of the MCP tool `set_link_name`.",
+        "tags": ["Customers"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The customer's id", "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "description": "The address: 3 to 31 lower-case letters, digits and single hyphens, e.g. demo for <base>/demo." }
+                },
+                "required": ["name"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The customer, with the new link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1 },
+                    "name": { "type": "string" },
+                    "note": { "type": ["string", "null"] },
+                    "language": { "type": "string", "enum": ["de", "en"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
+                    "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
+                    "created_at": { "type": "string" },
+                    "last_seen_at": {
+                      "description": "When the customer last opened their link; null: never. Opens by the signed-in operator don't count.",
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["id", "name", "note", "language", "link_url", "admin_url", "created_at", "last_seen_at"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request can't be read, or a value in it is not acceptable (`invalid_input`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": {
+            "description": "The request conflicts with the current state of the thing, such as a name that is taken (`conflict`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "413": {
+            "description": "The request body is larger than 256 KiB (`too_large`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      },
       "delete": {
         "operationId": "revokeLink",
         "summary": "Take the customer's link away; nothing opens their page until it is renewed",
@@ -303,7 +424,10 @@
                     "name": { "type": "string" },
                     "note": { "type": ["string", "null"] },
                     "language": { "type": "string", "enum": ["de", "en"] },
-                    "link_url": { "description": "The customer's secret link; null once revoked.", "type": ["string", "null"] },
+                    "link_url": {
+                      "description": "The customer's link, secret unless the operator chose its name; null once revoked.",
+                      "type": ["string", "null"]
+                    },
                     "admin_url": { "type": "string", "description": "The customer's page in the web app, for the person who runs preview." },
                     "created_at": { "type": "string" },
                     "last_seen_at": {
@@ -633,6 +757,44 @@
         }
       }
     },
+    "/versions/{id}": {
+      "delete": {
+        "operationId": "deleteVersion",
+        "summary": "Delete a version for good, with its files, figures and feedback; its number is not used again",
+        "description": "The REST counterpart of the MCP tool `delete_version`.",
+        "tags": ["Models"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The version's id", "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "Which was deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1 },
+                    "model_id": { "type": "string", "minLength": 1 },
+                    "number": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+                  },
+                  "required": ["id", "model_id", "number"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
     "/versions/{id}/facts": {
       "post": {
         "operationId": "rereadFacts",
@@ -929,6 +1091,218 @@
         "tags": ["Filaments"],
         "security": [{ "bearer": [] }],
         "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The filament's id", "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "Which was deleted",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"], "additionalProperties": false }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/message-templates": {
+      "get": {
+        "operationId": "listMessageTemplates",
+        "summary": "The operator's message templates, in the order they were made",
+        "description": "The REST counterpart of the MCP tool `list_message_templates`.",
+        "tags": ["Messages"],
+        "security": [{ "bearer": [] }],
+        "responses": {
+          "200": {
+            "description": "The templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "templates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "minLength": 1 },
+                          "name": { "type": "string" },
+                          "subject": { "type": "string" },
+                          "text": { "type": "string" },
+                          "created_at": { "type": "string" }
+                        },
+                        "required": ["id", "name", "subject", "text", "created_at"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["templates"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMessageTemplate",
+        "summary": "Add a message template",
+        "description": "The REST counterpart of the MCP tool `create_message_template`.",
+        "tags": ["Messages"],
+        "security": [{ "bearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "What the operator picks it by; no two share one." },
+                  "subject": { "description": "The mail's subject, one line; WhatsApp has none.", "type": "string", "maxLength": 150 },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "The message, free text. {name} becomes the customer's first name, {link} their link."
+                  }
+                },
+                "required": ["name", "text"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1 },
+                    "name": { "type": "string" },
+                    "subject": { "type": "string" },
+                    "text": { "type": "string" },
+                    "created_at": { "type": "string" }
+                  },
+                  "required": ["id", "name", "subject", "text", "created_at"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request can't be read, or a value in it is not acceptable (`invalid_input`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "409": {
+            "description": "The request conflicts with the current state of the thing, such as a name that is taken (`conflict`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "413": {
+            "description": "The request body is larger than 256 KiB (`too_large`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/message-templates/{id}": {
+      "patch": {
+        "operationId": "updateMessageTemplate",
+        "summary": "Change a message template; only what is given changes",
+        "description": "The REST counterpart of the MCP tool `update_message_template`.",
+        "tags": ["Messages"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The template's id", "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "What the operator picks it by; no two share one." },
+                  "subject": { "description": "The mail's subject, one line; WhatsApp has none.", "type": "string", "maxLength": 150 },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "description": "The message, free text. {name} becomes the customer's first name, {link} their link."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1 },
+                    "name": { "type": "string" },
+                    "subject": { "type": "string" },
+                    "text": { "type": "string" },
+                    "created_at": { "type": "string" }
+                  },
+                  "required": ["id", "name", "subject", "text", "created_at"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request can't be read, or a value in it is not acceptable (`invalid_input`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "409": {
+            "description": "The request conflicts with the current state of the thing, such as a name that is taken (`conflict`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "413": {
+            "description": "The request body is larger than 256 KiB (`too_large`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMessageTemplate",
+        "summary": "Delete a message template",
+        "description": "The REST counterpart of the MCP tool `delete_message_template`.",
+        "tags": ["Messages"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The template's id", "schema": { "type": "string" } }],
         "responses": {
           "200": {
             "description": "Which was deleted",

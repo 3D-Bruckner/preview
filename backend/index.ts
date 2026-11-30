@@ -7,7 +7,19 @@ import { openRuntime, type Runtime } from "./runtime";
 export { API_TOKEN_PREFIX, APP_NAME, CONSENT_PAGE, ENV_PREFIX, SIGN_IN_PAGE, type MailWording } from "./accounts";
 export { logoFile } from "./brand";
 export type { Brand, Config } from "./config";
-export { createCustomer, customerByToken, getCustomer, listCustomers, renewLink, revokeLink, updateCustomer, type Customer, type Language } from "./customers";
+export {
+  createCustomer,
+  customerByToken,
+  deleteCustomer,
+  getCustomer,
+  listCustomers,
+  renewLink,
+  revokeLink,
+  setLinkName,
+  updateCustomer,
+  type Customer,
+  type Language,
+} from "./customers";
 export {
   customerFile,
   customerLanguage,
@@ -22,10 +34,13 @@ export { resliceVersion } from "./figures";
 export { listFeedback, markFeedbackSeen, sendFeedback, unseenFeedback, type Feedback } from "./feedback";
 export { createFilament, deleteFilament, filamentName, listFilaments, updateFilament, type Filament } from "./filaments";
 export { startSliceWorker } from "./slicer";
-export { addVersion, UPLOAD_TYPES, versionFile, type UploadedFile } from "./files";
+export { addVersion, deleteVersion, downloadName, UPLOAD_TYPES, versionFile, type UploadedFile } from "./files";
 export { healthResponse } from "./health";
+export { customerPath, isLinkName } from "./links";
 export { log } from "./log";
 export { MCP_INSTRUCTIONS, mcpContext } from "./mcp";
+export { fillMessage } from "./messagefill";
+export { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageTemplate } from "./messages";
 export { createModel, getModel, listModels, updateModel, type Model } from "./models";
 export type { Outcome, Reason } from "./outcome";
 export { OPEN_API, REST_OPS } from "./rest";

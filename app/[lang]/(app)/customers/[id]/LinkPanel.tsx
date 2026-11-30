@@ -2,10 +2,12 @@
 import { useState, useTransition } from "react";
 import { useCopy } from "@/components/CopyProvider";
 import { ConfirmDialog } from "@/components/Dialog";
-import { ChatIcon, CopyIcon, MailIcon, OpenLinkIcon, RenewIcon } from "@/components/icons";
+import { CopyIcon, OpenLinkIcon, RenewIcon } from "@/components/icons";
 import { Notice } from "@/components/Notice";
 import { ui } from "@/components/ui";
 import { renewCustomerLink, revokeCustomerLink, type Result } from "../../actions";
+import { LinkName } from "./LinkName";
+import { SendMessage, type Message } from "./SendMessage";
 
 type Confirming = "renew" | "revoke" | null;
 
@@ -14,20 +16,25 @@ const small = "min-h-10 px-3 text-sm";
 /**
  * The customer's link box: the link in full (stored in clear so it can be copied at any time), Link kopieren (says it copied), Öffnen (a new
  * tab; the operator is signed in there, so the look is not counted as the customer's), Neuer Link and, smaller, Link sperren, each asking
- * first. Under it the ways Marcel sends it himself: WhatsApp and mail, with a prepared text in the customer's language (`share`), and when
+ * first. Under it the ways Marcel sends it himself: WhatsApp and mail, with a template's text that can be edited (SendMessage), and when
  * the customer last opened it (`seen`).
  */
 export function LinkPanel({
   customerId,
   name,
   url,
-  share,
+  base,
+  linkName,
+  messages,
   seen,
 }: {
   customerId: string;
   name: string;
   url: string | null;
-  share: { subject: string; text: string } | null;
+  base: string;
+  /** The name chosen for the link; null for a secret one. */
+  linkName: string | null;
+  messages: Message[];
   seen: string;
 }) {
   const t = useCopy();
@@ -57,9 +64,12 @@ export function LinkPanel({
           {c.link}
         </h2>
         {url && (
-          <button type="button" disabled={busy} onClick={() => setConfirming("revoke")} className="text-sm text-danger underline underline-offset-3">
-            {c.revoke}
-          </button>
+          <span className="flex flex-wrap gap-x-4">
+            <LinkName customerId={customerId} base={base} name={linkName} onSaved={setResult} />
+            <button type="button" disabled={busy} onClick={() => setConfirming("revoke")} className="text-sm text-danger underline underline-offset-3">
+              {c.revoke}
+            </button>
+          </span>
         )}
       </div>
       {url ? (
@@ -87,30 +97,10 @@ export function LinkPanel({
               </button>
             </div>
           </div>
-          {share && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium">{c.sendTo(name)}</span>
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(share.text)}`}
-                target="_blank"
-                rel="noreferrer"
-                className={`${ui.secondary} min-h-9 px-3 text-sm`}
-              >
-                <ChatIcon aria-hidden="true" className={ui.iconSize} />
-                {c.whatsApp}
-              </a>
-              <a
-                href={`mailto:?subject=${encodeURIComponent(share.subject)}&body=${encodeURIComponent(share.text)}`}
-                className={`${ui.secondary} min-h-9 px-3 text-sm`}
-              >
-                <MailIcon aria-hidden="true" className={ui.iconSize} />
-                {c.mail}
-              </a>
-              <q className="basis-full text-muted italic">{share.text}</q>
-            </div>
-          )}
+          {/* Started over when a name, the link or a template changes: the texts have them filled in. */}
+          <SendMessage key={JSON.stringify(messages)} name={name} messages={messages} />
           <p className="mt-3 text-sm text-muted">
-            {c.linkHint} {seen}
+            {linkName ? c.namedHint : c.linkHint} {seen}
           </p>
         </>
       ) : (

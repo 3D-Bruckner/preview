@@ -1,7 +1,7 @@
 // The view's lifecycle without a browser: WebGL, the 3MF parser (DOMParser) and OrbitControls (pointer events) are stood in for, the rest of
 // three is real. What is checked is what a page can't see: the frame loop, the turntable's clock, a drawing error, and that dispose gives
 // everything back.
-import { BoxGeometry, BufferGeometry, Group, Material, Mesh, MeshPhongMaterial, MeshStandardMaterial, Vector3 } from "three";
+import { type PerspectiveCamera, BoxGeometry, BufferGeometry, Group, Material, Mesh, MeshPhongMaterial, MeshStandardMaterial, Vector3 } from "three";
 import type { Facts } from "@/backend/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -244,6 +244,29 @@ describe("the view's parts and camera", () => {
     world.geometry.computeBoundingBox();
     const c = world.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(world.matrixWorld);
     near(target.distanceTo(c), 0);
+  });
+
+  it("opens with everything in sight from every side of the turntable, and the widest side filling the view", () => {
+    const { view } = openPlates();
+    const camera = fake.controls.object as unknown as PerspectiveCamera;
+    const { target } = fake.controls;
+    const from = camera.position.clone().sub(target);
+    let most = 0;
+    for (let k = 0; k < 16; k++) {
+      camera.position.copy(target).add(from.clone().applyAxisAngle(new Vector3(0, 1, 0), (k * Math.PI) / 8));
+      camera.lookAt(target);
+      camera.updateMatrixWorld();
+      camera.updateProjectionMatrix();
+      for (const m of view.meshes()) {
+        const at = m.geometry.getAttribute("position");
+        for (let i = 0; i < at.count; i++) {
+          const v = new Vector3().fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).project(camera);
+          most = Math.max(most, Math.abs(v.x), Math.abs(v.y));
+        }
+      }
+    }
+    expect(most).toBeLessThan(1);
+    expect(most).toBeGreaterThan(0.7);
   });
 
   it("hides exactly the parts asked, every placement of them", () => {

@@ -20,6 +20,8 @@ export interface ModelsTable {
   description: string | null;
   created_at: string;
   updated_at: string;
+  /** The highest version number it ever had; 0 before the first. */
+  last_version: number;
 }
 
 export interface VersionsTable {
@@ -84,6 +86,15 @@ export interface VersionViewsTable {
   seen_at: string;
 }
 
+export interface MessageTemplatesTable {
+  id: string;
+  name: string;
+  /** The mail's; empty when it has none. */
+  subject: string;
+  text: string;
+  created_at: string;
+}
+
 export type DB = {
   customers: CustomersTable;
   models: ModelsTable;
@@ -93,6 +104,7 @@ export type DB = {
   filaments: FilamentsTable;
   feedback: FeedbackTable;
   version_views: VersionViewsTable;
+  message_templates: MessageTemplatesTable;
 };
 
 export type CustomerRow = CustomersTable;
@@ -102,3 +114,4 @@ export type DrawingRow = DrawingsTable;
 export type SliceJobRow = SliceJobsTable;
 export type FilamentRow = FilamentsTable;
 export type FeedbackRow = FeedbackTable;
+export type MessageTemplateRow = MessageTemplatesTable;

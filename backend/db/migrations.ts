@@ -115,4 +115,26 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // The operator's message templates (backend/messages.ts): texts they named and wrote, to send a customer their link with.
+    name: "message_templates",
+    sql: `
+      create table message_templates (
+        id text primary key,
+        name text not null unique,
+        subject text not null,
+        text text not null,
+        created_at text not null
+      );
+    `,
+  },
+  {
+    // The highest version number a model ever had, so a deleted version's number is not given again: "Version 3" in an old message or an
+    // open page never means another file.
+    name: "last_version",
+    sql: `
+      alter table models add column last_version integer not null default 0;
+      update models set last_version = coalesce((select max(number) from versions where model_id = models.id), 0);
+    `,
+  },
 ];

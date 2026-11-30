@@ -10,9 +10,8 @@ export function versionQueries({ q, all, run }: Exec) {
     /** Every version's id and facts, for finding those to read (again). */
     versionFacts: (): Pick<VersionRow, "id" | "facts">[] => all(q.selectFrom("versions").select(["id", "facts"]).orderBy("created_at")),
     version: (id: string): VersionRow | undefined => all(q.selectFrom("versions").selectAll().where("id", "=", id))[0],
-    /** The highest version number a model has, null when it has none. */
-    maxVersionNumber: (modelId: string): number | null =>
-      all(q.selectFrom("versions").select("number").where("model_id", "=", modelId).orderBy("number", "desc").limit(1))[0]?.number ?? null,
+    /** Deletes a version; its drawings, slicing, views and feedback go by the foreign keys. */
+    deleteVersion: (id: string) => void run(q.deleteFrom("versions").where("id", "=", id)),
     drawing: (versionId: string, id: string): DrawingRow | undefined =>
       all(q.selectFrom("drawings").selectAll().where("version_id", "=", versionId).where("id", "=", id))[0],
     /** A model's versions, newest (highest number) first. */

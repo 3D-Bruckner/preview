@@ -1,3 +1,4 @@
+import Database from "better-sqlite3";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,7 +13,7 @@ describe("openDatabase", () => {
       expect(raw.pragma("foreign_keys", { simple: true })).toBe(1);
       expect(raw.pragma("user_version", { simple: true })).toBe(MIGRATIONS.length);
       const tables = raw.prepare("select name from sqlite_master where type = 'table' order by name").pluck().all();
-      expect(tables).toEqual(["customers", "drawings", "feedback", "filaments", "models", "slice_jobs", "version_views", "versions"]);
+      expect(tables).toEqual(["customers", "drawings", "feedback", "filaments", "message_templates", "models", "slice_jobs", "version_views", "versions"]);
     } finally {
       raw.close();
     }
@@ -24,5 +25,20 @@ describe("openDatabase", () => {
     const { raw } = openDatabase(dir);
     expect(raw.pragma("user_version", { simple: true })).toBe(MIGRATIONS.length);
     raw.close();
+  });
+
+  it("last_version starts at the highest number a model has", () => {
+    const db = new Database(":memory:");
+    const at = MIGRATIONS.findIndex((m) => m.name === "last_version");
+    for (const m of MIGRATIONS.slice(0, at)) db.exec(m.sql);
+    db.exec(`insert into customers (id, name, created_at) values ('c', 'C', '');
+      insert into models (id, customer_id, title, created_at, updated_at) values ('m', 'c', 'M', '', ''), ('empty', 'c', 'E', '', '');
+      insert into versions (id, model_id, number, threemf_file, preview_file, created_at) values ('a', 'm', 1, '', '', ''), ('b', 'm', 3, '', '', '');`);
+    db.exec(MIGRATIONS[at]!.sql);
+    expect(db.prepare("select id, last_version from models order by id").all()).toEqual([
+      { id: "empty", last_version: 0 },
+      { id: "m", last_version: 3 },
+    ]);
+    db.close();
   });
 });

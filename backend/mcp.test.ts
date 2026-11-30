@@ -246,6 +246,46 @@ describe("filaments", () => {
   });
 });
 
+describe("delete_version", () => {
+  it("refuses an unknown version", async () => {
+    expect(await refusal("delete_version", { version_id: "nope" }, await owner())).toMatch(/No version/);
+  });
+});
+
+describe("a customer's own address", () => {
+  it("set_link_name puts the page at /<name>, renew_link back at a secret link", async () => {
+    const me = await owner();
+    const c = await tool<{ id: string; link_url: string }>("create_customer", { name: "Demo" }, me);
+    const named = await tool<{ link_url: string }>("set_link_name", { id: c.id, name: "demo" }, me);
+    expect(named.link_url).toMatch(/[^k]\/demo$/);
+    expect(said(named)).toMatch(/guess/);
+    expect(await refusal("set_link_name", { id: c.id, name: "settings" }, me)).toMatch(/app's own/);
+    expect((await tool<{ link_url: string }>("renew_link", { id: c.id }, me)).link_url).toMatch(/\/k\/[\w-]{32}$/);
+  });
+});
+
+describe("deleting a customer and the message templates", () => {
+  it("delete_customer deletes for good", async () => {
+    const me = await owner();
+    const c = await tool<{ id: string }>("create_customer", { name: "Weg" }, me);
+    expect(await tool("delete_customer", { id: c.id }, me)).toMatchObject({ id: c.id, models: 0 });
+    expect(await refusal("delete_customer", { id: c.id }, me)).toMatch(/No customer/);
+  });
+
+  it("create, update and delete_message_template change what list_message_templates answers", async () => {
+    const me = await owner();
+    expect(said(await tool("list_message_templates", {}, me))).toMatch(/None yet/);
+    const m = await tool<{ id: string }>("create_message_template", { name: "Erster Link", text: "Servus {link}" }, me);
+    expect(await refusal("create_message_template", { name: "Erster Link", text: "x" }, me)).toMatch(/already/);
+    expect(said(await tool("create_message_template", { name: "Abholung", text: "Fertig" }, me))).toMatch(/no \{link\}/);
+    expect(await tool("update_message_template", { id: m.id, subject: "Neu" }, me)).toMatchObject({ subject: "Neu", text: "Servus {link}" });
+    await tool("delete_message_template", { id: m.id }, me);
+    const left = await tool<{ templates: { name: string }[] }>("list_message_templates", {}, me);
+    expect(left.templates.map((x) => x.name)).toEqual(["Abholung"]);
+    expect(await refusal("delete_message_template", { id: m.id }, me)).toMatch(/No message template/);
+  });
+});
+
 describe("feedback", () => {
   it("list_feedback answers the customer's feedback, newest first; mark_feedback_seen marks it", async () => {
     const me = await owner();

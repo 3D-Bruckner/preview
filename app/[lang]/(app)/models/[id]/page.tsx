@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getCustomer, getModel, listFeedback, listVersions, markFeedbackSeen } from "@/backend";
+import { customerPath, getCustomer, getModel, listFeedback, listVersions, markFeedbackSeen } from "@/backend";
 import { requirePerson } from "@/app/_lib/signin";
 import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
 import { formatGrams, formatSeen, hoursMinutes } from "@/components/format";
-import { CrumbIcon, OpenLinkIcon, ShownIcon } from "@/components/icons";
+import { CrumbIcon, DownloadIcon, OpenLinkIcon, ShownIcon } from "@/components/icons";
 import { ui } from "@/components/ui";
+import { DeleteVersion } from "./DeleteVersion";
 import { CopyModelLink, EditModel } from "./ModelDetails";
 import { Reslice } from "./Reslice";
 import { UploadVersion } from "./UploadVersion";
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/models/[id
 }
 
 // One model: its title (the pencil edits it and the description), "Wie <Name> es sieht" and the model's link; its versions, newest first,
-// as cards with the picture, the note, the print figures, when the customer last viewed it and the feedback on it (marked seen once shown
+// as cards with the 3MF to download, a way to delete it, the picture, the note, the print figures, when the customer last viewed it and the feedback on it (marked seen once shown
 // here, still flagged "neu" this once; the links here are prefetch={false}, so only opening the page marks it); beside them the upload of
 // the next version.
 export default async function ModelAdminPage({ params, searchParams }: PageProps<"/[lang]/models/[id]">) {
@@ -42,7 +43,7 @@ export default async function ModelAdminPage({ params, searchParams }: PageProps
   const fresh = feedback.filter((x) => !x.seenAt).map((x) => x.id);
   if (fresh.length > 0) markFeedbackSeen(rt, fresh);
   const f = t.figures;
-  const link = c.link ? `${rt.config.publicUrl}/k/${c.link}/${m.id}` : null;
+  const link = c.link ? `${rt.config.publicUrl}${customerPath(c.link)}/${m.id}` : null;
   const first = c.name.split(/\s+/)[0] ?? c.name;
   const failedBefore = (await searchParams).upload === "failed" && versions.value.length === 0;
   return (
@@ -143,6 +144,18 @@ export default async function ModelAdminPage({ params, searchParams }: PageProps
                             <Reslice versionId={v.id} />
                           </>
                         )}
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <a
+                            href={`/api/versions/${v.id}/3mf`}
+                            download
+                            aria-label={t.downloadVersion(v.number)}
+                            className={`${ui.secondary} min-h-9 px-3 text-sm`}
+                          >
+                            <DownloadIcon aria-hidden="true" className={ui.iconSize} />
+                            {t.download}
+                          </a>
+                          <DeleteVersion versionId={v.id} number={v.number} feedback={own.length} last={versions.value.length === 1} />
+                        </div>
                       </div>
                     </div>
                     {own.length > 0 && (

@@ -1,7 +1,11 @@
 // Customers: who the models are for. Each has a link token they open their page by; the token is the customer's only credential, so
-// customerByToken is the one gate every customer-facing read goes through. Renewing replaces the token, revoking deletes it.
+// customerByToken is the one gate every customer-facing read goes through. Renewing replaces the token, revoking deletes it, and the
+// operator may put a name of their choice in its place (links.ts): easy to say, but anyone can guess it.
 import { randomBytes, randomUUID } from "node:crypto";
-import { invalid, notFound, ok, type Outcome } from "./outcome";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { isLinkName } from "./links";
+import { conflict, invalid, notFound, ok, type Outcome } from "./outcome";
 import { mutation, type Runtime } from "./runtime";
 
 export type Language = "de" | "en";
@@ -100,8 +104,42 @@ function setLink(rt: Runtime, id: string, token: string | null): Outcome<Custome
 /** A new link for the customer; the old one stops working. */
 export const renewLink = (rt: Runtime, customerId: string): Outcome<Customer> => setLink(rt, customerId, newToken());
 
+/** A name of the operator's choice as the customer's link, in place of the one they have, which stops working. */
+export function setLinkName(rt: Runtime, id: string, name: string): Outcome<Customer> {
+  const n = name.trim().toLowerCase();
+  if (!isLinkName(n)) return invalid("name: 3 to 31 lower-case letters, digits and single hyphens, and not an address of the app's own");
+  return mutation(rt, () => {
+    const taken = rt.store.customerByLinkToken(n);
+    if (taken && taken.id !== id) return conflict(`name: "${n}" is another customer's`);
+    if (!rt.store.setLinkToken(id, n)) return notFound(`No customer ${id}.`);
+    return ok(customer(rt.store.customer(id)!));
+  });
+}
+
 /** Takes the customer's link away: nothing opens their page until it is renewed. */
 export const revokeLink = (rt: Runtime, customerId: string): Outcome<Customer> => setLink(rt, customerId, null);
+
+/**
+ * Deletes a customer for good: their link, models, versions, feedback and the models' files. The files go once the rows are gone; a folder
+ * that can't be removed is logged, by its model's id, and no longer reachable.
+ */
+export function deleteCustomer(rt: Runtime, id: string): Outcome<{ id: string; models: number }> {
+  const out = mutation(rt, (): Outcome<string[]> => {
+    if (!rt.store.customer(id)) return notFound(`No customer ${id}.`);
+    const models = rt.store.models(id).map((m) => m.id);
+    rt.store.deleteCustomer(id);
+    return ok(models);
+  });
+  if (!out.ok) return out;
+  for (const model of out.value) {
+    try {
+      rmSync(join(rt.config.dataDir, "files", model), { recursive: true, force: true });
+    } catch (e) {
+      rt.log.error({ model, code: (e as NodeJS.ErrnoException).code }, "a deleted model's files could not be removed");
+    }
+  }
+  return ok({ id, models: out.value.length });
+}
 
 /** The customer whose link this token is, or null for an unknown, revoked or replaced token. */
 export function customerByToken(rt: Runtime, token: string): Customer | null {
