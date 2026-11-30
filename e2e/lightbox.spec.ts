@@ -107,6 +107,7 @@ test("the mouse drags too, without the click that follows counting", async ({ pa
   await page.mouse.down();
   await page.mouse.move(500, 400, { steps: 5 });
   await page.mouse.up();
+  await page.waitForTimeout(400); // the click would have closed it, or gone on once more
   await at(page, 3);
 });
 
