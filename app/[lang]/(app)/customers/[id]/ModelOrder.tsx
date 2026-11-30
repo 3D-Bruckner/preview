@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useCopy } from "@/components/CopyProvider";
 import { Dialog } from "@/components/Dialog";
 import { DragIcon, MoveDownIcon, MoveUpIcon, OrderIcon } from "@/components/icons";
@@ -35,13 +35,6 @@ function Order({ customerId, models, onDone }: { customerId: string; models: Ite
   const [said, setSaid] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [saving, start] = useTransition();
-  // The button that moved a row: moving its element drops the focus, so it is given back.
-  const pressed = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    pressed.current?.focus();
-    pressed.current = null;
-  }, [list]);
-
   function move(from: number, to: number) {
     if (from === to || to < 0 || to >= list.length) return;
     const next = [...list];
@@ -59,10 +52,7 @@ function Order({ customerId, models, onDone }: { customerId: string; models: Ite
         type="button"
         aria-label={by < 0 ? t.admin.customer.moveUp(m.title) : t.admin.customer.moveDown(m.title)}
         aria-disabled={end}
-        onClick={(e) => {
-          pressed.current = end ? null : e.currentTarget;
-          move(i, i + by);
-        }}
+        onClick={() => move(i, i + by)}
         className={`${ui.icon} shrink-0 aria-disabled:opacity-40`}
       >
         <Icon aria-hidden="true" className={ui.iconSize} />
