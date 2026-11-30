@@ -125,10 +125,19 @@ jobs:
           context: .
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: |
-            ghcr.io/3d-bruckner/preview:main
-            ghcr.io/3d-bruckner/preview:sha-${{ github.sha }}
+          tags: ghcr.io/3d-bruckner/preview:sha-${{ github.sha }}
           cache-from: type=gha
           # Attached to the image in the registry: what it contains, and how and from which commit it was built.
           sbom: true
           provenance: mode=max
+      # `:main` moves last, and only while this commit is still main's newest: of two merges close together the older build may finish
+      # last, and a re-run of an old one comes days later. The digest stays the one of the sha tag.
+      - name: The image of main's newest commit is :main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          tip=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$tip" != "$GITHUB_SHA" ]; then echo "main is at $tip by now: its own build moves :main"; exit 0; fi
+          image=ghcr.io/3d-bruckner/preview
+          docker buildx imagetools create --tag "$image:main" "$image:sha-$GITHUB_SHA"
+          digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -er .digest; }
+          test "$(digest "$image:main")" = "$(digest "$image:sha-$GITHUB_SHA")"
