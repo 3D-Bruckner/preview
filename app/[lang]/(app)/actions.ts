@@ -38,7 +38,7 @@ async function words(): Promise<Copy> {
   return copyFor((await headers()).get(LANG_HEADER) ?? "");
 }
 
-// ---- API tokens (the kit's, which asks for the session itself; the dev user has none)
+// ---- the account cards (the kit's, which asks for the session itself; the dev user has none)
 
 export async function createToken(input: NewToken): Promise<TokenResult> {
   const out = await account.createToken(await headers(), await runtime().auth(), input);
@@ -50,6 +50,17 @@ export async function revokeToken(id: string): Promise<ActionResult> {
   const out = await account.revokeToken(await headers(), await runtime().auth(), id);
   refresh();
   return out;
+}
+
+export async function endConnection(id: string): Promise<ActionResult> {
+  const out = await account.endConnection(await headers(), await runtime().auth(), id);
+  refresh();
+  return out;
+}
+
+/** After Better Auth changed a passkey or a session, which the cards ask for themselves. */
+export async function refreshAccount(): Promise<void> {
+  refresh();
 }
 
 // ---- customers, their links, models (the domain does the work; these only check who asks and put a refusal into words)

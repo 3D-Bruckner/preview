@@ -1,26 +1,29 @@
 import type { Metadata } from "next";
-import { listApiTokens } from "next-app-kit/tokens";
-import { listFilaments, listMessageTemplates } from "@/backend";
+import { headers } from "next/headers";
+import { accountData } from "next-app-kit/account";
+import { listFilaments, listMessageTemplates, SIGN_IN_PAGE } from "@/backend";
 import { requirePerson } from "@/app/_lib/signin";
 import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
 import { ui } from "@/components/ui";
+import { Account, ApiTokens } from "./Account";
 import { Filaments } from "./Filaments";
 import { Messages } from "./Messages";
-import { SignOut } from "./SignOut";
-import { Tokens } from "./Tokens";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/settings">): Promise<Metadata> {
   return { title: copyFor((await params).lang).settings.title };
 }
 
-// The filaments customers can pick (backend/filaments.ts), the message templates (backend/messages.ts), and the API tokens (made, listed with their last use, revoked; a new one shown once), the kit's.
+// The filaments customers can pick (backend/filaments.ts), the message templates (backend/messages.ts), the API tokens (made, listed with their last use, revoked; a new one shown once) and the
+// person's passkeys, assistants and sign-ins, the kit's.
 export default async function SettingsPage({ params }: PageProps<"/[lang]/settings">) {
-  const person = await requirePerson("/settings");
+  await requirePerson("/settings");
   const lang = (await params).lang;
   const t = copyFor(lang).settings;
-  // The dev user is no Better Auth user and has no tokens.
-  const tokens = person.id.startsWith("dev:") ? [] : await listApiTokens(await runtime().auth(), person.id);
+  // Null for the dev user: no Better Auth user, so no tokens, passkeys or sessions. It opens with a session of any age.
+  const account = await accountData(await headers(), await runtime().auth());
+  const { publicUrl } = runtime().config;
+  const place = { lang, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
   return (
     <>
       <h1 className={ui.h1}>{t.title}</h1>
@@ -36,13 +39,12 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/settin
             position: f.position,
           }))}
         />
-        <Tokens tokens={tokens} endpoint={`${runtime().config.publicUrl}/api/v1`} lang={lang} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} />
+        <ApiTokens tokens={account?.tokens ?? []} endpoint={`${publicUrl}/api/v1`} {...place} />
       </div>
       <div id="messages" className="scroll-mt-4">
         <Messages messages={listMessageTemplates(runtime()).map(({ id, name, subject, text }) => ({ id, name, subject, text }))} />
       </div>
-      {/* The dev user has no session to end. */}
-      {!person.id.startsWith("dev:") && <SignOut />}
+      {account && <Account account={account} endpoint={`${publicUrl}/mcp`} signInPage={SIGN_IN_PAGE} {...place} />}
     </>
   );
 }

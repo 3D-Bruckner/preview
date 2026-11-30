@@ -1,5 +1,5 @@
 "use client";
-// The kit's sign-in form, consent page and token card (next-app-kit-ui) in preview's words and look.
+// The kit's sign-in form, consent page and account cards (next-app-kit-ui) in preview's words and look.
 import { AccountLook, type AccountTexts } from "next-app-kit-ui";
 import type { ReactNode } from "react";
 import { useCopy } from "./CopyProvider";
