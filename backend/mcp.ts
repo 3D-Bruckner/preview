@@ -11,9 +11,11 @@ import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, 
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
-import { deleteVersion, versionDownload } from "./files";
+import { addVersion, deleteVersion, versionDownload } from "./files";
+import { createUploadTool, uploadOwner } from "next-app-kit/uploads";
+import { customerPath } from "./links";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
-import { createModel, deleteModel, listModels, updateModel } from "./models";
+import { createModel, deleteModel, getModel, listModels, updateModel } from "./models";
 import type { Runtime } from "./runtime";
 import {
   customerInputSchema,
@@ -62,13 +64,13 @@ const customerLinkGuidance = (c: Customer): string[] => [
 ];
 
 const UPLOAD = (modelId: string) =>
-  `Versions are uploaded from the workshop with POST /api/models/${modelId}/versions (multipart, an API token with read+write), not over MCP; each is visible on the customer's link at once.`;
+  `To add a version: create_upload for the 3MF (and for each preview or drawing), send each file from a shell, then add_version with modelId ${modelId}. Ask the person first: the customer sees a version on their link at once.`;
 
 /** The server's own text: what a client may drop, so nothing here is needed after a call (that is each result's guidance). */
 export const MCP_INSTRUCTIONS = [
   "Preview keeps 3D models (3MF files, in numbered versions) for customers and shows them view-only behind a secret link per customer.",
   "Whoever runs it signs in here; customers never do, they only open their link.",
-  "Versions are uploaded with the REST multipart route (POST /api/models/{id}/versions) from the workshop, not over MCP; every version is visible on the customer's link at once.",
+  "A version's files are sent to a URL create_upload gives out (curl from a shell), then add_version takes them; every version is visible on the customer's link at once.",
 ].join(" ");
 
 const SERVER_INFO = { name: "preview", version: "1" };
@@ -275,6 +277,49 @@ export function mcpTools(rt: Runtime): Tool[] {
           versions: v.value.map(versionJson),
           guidance: [v.value.length === 0 ? `No versions yet. ${UPLOAD(modelId)}` : `The customer sees all ${v.value.length} on their link, the newest first.`],
         };
+      },
+    }),
+    createUploadTool(rt.uploads()),
+    defineTool({
+      name: "add_version",
+      description:
+        "Add a model's next version from files sent with create_upload: the 3MF, a PNG preview (needed only when the 3MF has no picture of its own) and up to 10 drawings (PNG, SVG or PDF). The customer sees it on their link at once. Ask the person first.",
+      input: z.object({
+        modelId: z.string().min(1).describe("The model's id (list_models)."),
+        threemf: z.string().min(1).describe("The 3MF's upload_id."),
+        preview: z.string().min(1).optional().describe("The PNG preview's upload_id."),
+        drawings: z.array(z.string().min(1)).max(10).optional().describe("The drawings' upload_ids, in order."),
+        note: z.string().optional().describe("What is new, for the customer."),
+      }),
+      output: versionSchema,
+      annotations: WRITE,
+      handle: async ({ modelId, threemf, preview, drawings = [], note }, who) => {
+        const taken = await rt.uploads().take(uploadOwner(who), [threemf, ...(preview ? [preview] : []), ...drawings]);
+        if ("error" in taken) return refuse(taken.error);
+        // Until the version stands, its files stay for another try.
+        let added = false;
+        try {
+          const limit = rt.config.maxUploadMb;
+          if (taken.files.reduce((sum, f) => sum + f.size, 0) > limit * 1024 * 1024) return refuse(`the files together are over the limit of ${limit} MB`);
+          const [model, ...rest] = taken.files;
+          const v = await addVersion(rt, modelId, { threemf: model!, preview: preview ? rest[0] : undefined, drawings: preview ? rest.slice(1) : rest, note });
+          if (!v.ok) return refused(v);
+          added = true;
+          const m = getModel(rt, modelId);
+          const c = m.ok ? getCustomer(rt, m.value.customerId) : m;
+          const link = c.ok ? c.value.link : null;
+          return {
+            ...versionJson(v.value),
+            guidance: [
+              link
+                ? `Version ${v.value.number} is on the customer's link now: ${base}${customerPath(link)}/${modelId}.`
+                : `Version ${v.value.number} is added, but the customer's link is revoked, so nobody can open it; renew_link makes a new one.`,
+              "list_versions says how its slicing goes; delete_version takes it back.",
+            ],
+          };
+        } finally {
+          await taken.done(added);
+        }
       },
     }),
     defineTool({

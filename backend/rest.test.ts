@@ -97,7 +97,8 @@ describe("the table", () => {
   });
 
   it("everyToolHasAnOperation: every MCP tool has the operation that mirrors it, and every operation's tool exists", async () => {
-    const tools = (await mcpContext(rt)).tools;
+    // Uploads by URL are MCP's alone; add_version's REST is the multipart route outside the table (backend/mcp.test.ts checks those routes).
+    const tools = (await mcpContext(rt)).tools.filter((t) => t.name !== "create_upload" && t.name !== "add_version");
     expect(() => checkOpsMirrorTools(REST_OPS, tools)).not.toThrow();
     expect(() => checkOpsMirrorTools(REST_OPS, [...tools, { name: "a_tool_without_an_operation" }])).toThrow();
   });
