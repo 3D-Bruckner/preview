@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/settings">
 }
 
 // The filaments customers can pick (backend/filaments.ts), the message templates (backend/messages.ts), the API tokens (made, listed with their last use, revoked; a new one shown once) and the
-// person's passkeys, assistants and sign-ins, the kit's.
+// person's assistants and sign-ins, the kit's.
 export default async function SettingsPage({ params }: PageProps<"/[lang]/settings">) {
   await requirePerson("/settings");
   const lang = (await params).lang;

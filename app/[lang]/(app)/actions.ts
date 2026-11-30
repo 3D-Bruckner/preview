@@ -58,7 +58,7 @@ export async function endConnection(id: string): Promise<ActionResult> {
   return out;
 }
 
-/** After Better Auth changed a passkey or a session, which the cards ask for themselves. */
+/** After Better Auth ended sessions, which the card asks for itself. */
 export async function refreshAccount(): Promise<void> {
   refresh();
 }

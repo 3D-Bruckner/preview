@@ -19,10 +19,12 @@ export default async function Page({ params, searchParams }: PageProps<"/[lang]/
   const rt = runtime();
   const r = await signInView(h, await searchParams, { auth: await rt.auth(), signIn: rt.signIn, signInPage: SIGN_IN_PAGE });
   if ("redirect" in r) redirect(r.redirect);
+  // The kit also offers passkeys, which preview has no page to add.
+  const view = { ...r.view, methods: { ...r.view.methods, passkey: false } };
   return (
     <div className="mx-auto max-w-sm">
       <AccountWords lang={(await params).lang}>
-        <SignInPage appName={rt.config.brand.name} view={r.view} />
+        <SignInPage appName={rt.config.brand.name} view={view} />
       </AccountWords>
     </div>
   );
