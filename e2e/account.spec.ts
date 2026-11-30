@@ -1,4 +1,4 @@
-// The settings' account cards (next-app-kit-ui), as the person meets them: other sign-ins, assistants. One person of their own,
+// The settings' account cards (next-app-kit-ui), as the person meets them: passkeys, other sign-ins, assistants. One person of their own,
 // one test after the other: signing out everywhere else would end what another test is signed in with.
 import { createHash, randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -14,6 +14,13 @@ const settings = async (page: Page) => {
 };
 const card = (page: Page, name: string) => page.getByRole("region", { name });
 
+async function authenticator(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const options = { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true } as const;
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options });
+}
+
 async function age(days: number) {
   const { adapter } = await (await runtime().auth()).$context;
   const user = await adapter.findOne<{ id: string }>({ model: "user", where: [{ field: "email", value: SECOND }] });
@@ -21,13 +28,34 @@ async function age(days: number) {
   await adapter.updateMany({ model: "session", where: [{ field: "userId", value: user!.id }], update });
 }
 
-test("with a session older than a day the page opens, and offers no passkeys", async ({ page }) => {
+test("a passkey is added, signs in, and is removed", async ({ page }) => {
+  await authenticator(page);
+  await settings(page);
+  const passkeys = card(page, "Passkeys");
+  await expect(passkeys.getByText("Noch keine Passkeys.")).toBeVisible();
+  await passkeys.getByLabel("Name (welches Gerät)").fill("Handy");
+  await passkeys.getByRole("button", { name: "Passkey hinzufügen" }).click();
+  await expect(passkeys.getByRole("button", { name: "Handy entfernen" })).toBeVisible();
+  await card(page, "Anmeldungen").getByRole("button", { name: "Abmelden", exact: true }).click();
+  await expect(page).toHaveURL(/\/signin/);
+  await page.goto("/signin?next=%2Fsettings");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: /Passkey/ }).click();
+  await expect(page).toHaveURL(/\/settings/);
+  await page.getByRole("button", { name: "Handy entfernen" }).click();
+  await expect(passkeys.getByText("Noch keine Passkeys.")).toBeVisible();
+});
+
+test("with a session older than a day the page opens, and adding a passkey says to sign in again", async ({ page }) => {
+  await authenticator(page);
   await settings(page);
   await age(3);
   await page.reload();
+  await page.waitForLoadState("networkidle");
   await expect(page.getByRole("heading", { level: 1, name: "Einstellungen" })).toBeVisible();
-  await expect(card(page, "Anmeldungen")).toBeVisible();
-  await expect(page.getByText(/Passkey/)).toHaveCount(0);
+  const passkeys = card(page, "Passkeys");
+  await passkeys.getByRole("button", { name: "Passkey hinzufügen" }).click();
+  await expect(passkeys.getByRole("alert")).toHaveText(/älter als einen Tag/);
 });
 
 test("signs out everywhere else, and stays signed in here", async ({ page, browser }) => {
