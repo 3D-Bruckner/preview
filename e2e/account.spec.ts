@@ -32,18 +32,19 @@ test("a passkey is added, signs in, and is removed", async ({ page }) => {
   await authenticator(page);
   await settings(page);
   const passkeys = card(page, "Passkeys");
-  await expect(passkeys.getByText("Noch keine Passkeys.")).toBeVisible();
-  await passkeys.getByLabel("Name (welches Gerät)").fill("Handy");
+  const name = `Handy ${Date.now()}`; // a retry may find the last try's
+  await passkeys.getByLabel("Name (welches Gerät)").fill(name);
   await passkeys.getByRole("button", { name: "Passkey hinzufügen" }).click();
-  await expect(passkeys.getByRole("button", { name: "Handy entfernen" })).toBeVisible();
+  await expect(passkeys.getByRole("button", { name: `${name} entfernen` })).toBeVisible();
   await card(page, "Anmeldungen").getByRole("button", { name: "Abmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/signin/);
   await page.goto("/signin?next=%2Fsettings");
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: /Passkey/ }).click();
   await expect(page).toHaveURL(/\/settings/);
-  await page.getByRole("button", { name: "Handy entfernen" }).click();
-  await expect(passkeys.getByText("Noch keine Passkeys.")).toBeVisible();
+  await page.waitForLoadState("networkidle"); // a click before React is attached is lost
+  await page.getByRole("button", { name: `${name} entfernen` }).click();
+  await expect(page.getByRole("button", { name: `${name} entfernen` })).toHaveCount(0);
 });
 
 test("with a session older than a day the page opens, and adding a passkey says to sign in again", async ({ page }) => {
