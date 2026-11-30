@@ -5,7 +5,7 @@ import { log as processLog } from "./log";
 import { openRuntime, type Runtime } from "./runtime";
 
 export { API_TOKEN_PREFIX, APP_NAME, CONSENT_PAGE, ENV_PREFIX, SIGN_IN_PAGE, type MailWording } from "./accounts";
-export { logoFile } from "./brand";
+export { iconFile, logoFile } from "./brand";
 export type { Brand, Config } from "./config";
 export {
   createCustomer,

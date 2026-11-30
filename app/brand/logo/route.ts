@@ -1,13 +1,9 @@
-import { diskResponse } from "next-app-kit/files";
-import { logoFile } from "@/backend";
+import { brandImage } from "@/app/_lib/brandImage";
 import { runtime } from "@/app/_lib/runtime";
+import { logoFile } from "@/backend";
 
-// The brand's logo (PREVIEW_LOGO), for the customer pages' header: pages get this address, never the file's path. logoFile checks the
-// real file (symbolic links followed) is an .svg or .png inside DATA_DIR. An SVG may carry script, so it is sandboxed, may load nothing and is never framed.
-const csp = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox";
+// The brand's logo (PREVIEW_LOGO), for the header.
+export const GET = () => brandImage(logoFile(runtime().config));
 
-export async function GET() {
-  const logo = logoFile(runtime().config);
-  const res = logo && (await diskResponse(logo, { inline: true, show: new Set([logo.type]), cache: "public, max-age=3600", csp }));
-  return res ?? new Response(null, { status: 404 });
-}
+// Read per request: the settings and the file are not there when the image is built.
+export const dynamic = "force-dynamic";

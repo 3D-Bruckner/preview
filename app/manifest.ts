@@ -3,7 +3,7 @@ import { runtime } from "@/app/_lib/runtime";
 
 // What the Home Screen needs to run the app full-screen (Safari → Share → Add to Home Screen). No service worker: an upload needs the
 // server anyway. The manifest can't follow the system's dark mode, so its colours are the light ones; the page's own theme-color
-// (app/[lang]/layout.tsx) follows it. The icons are made by scripts/generate-icons.mjs from app/icon.svg; the name is the
+// (app/[lang]/layout.tsx) follows it. The icons are made by scripts/generate-icons.mjs from public/icons/icon.svg; the name is the
 // instance's brand (PREVIEW_BRAND_NAME), so the manifest is made per request.
 export const dynamic = "force-dynamic";
 

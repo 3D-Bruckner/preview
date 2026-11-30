@@ -27,6 +27,7 @@ Every setting is an environment variable in `.env`; [`docs/configuration.md`](do
 - `PREVIEW_BRAND_NAME`, `PREVIEW_BRAND_URL`: your name in the header and the title, and where it links to.
 - `PREVIEW_ACCENT_COLOR`: your colour, as hex.
 - `PREVIEW_LOGO`: your logo, an SVG or PNG inside the data directory.
+- `PREVIEW_ICON`, `PREVIEW_BRAND_ACCENT`: your icon in the browser tab, and the part of your name set in your colour.
 - `PREVIEW_IMPRINT_URL`, `PREVIEW_PRIVACY_URL`: the footer's links on every page (operators in Germany need both).
 
 The pages speak German and English, German by default; a visitor can switch.

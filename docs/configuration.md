@@ -22,14 +22,16 @@ An empty value counts as unset, so a copied `.env.example` with a blank line kee
 
 preview names no one by itself: whoever runs an instance puts their own name, colour, logo and legal links here. Every one is optional.
 
-| Variable               | Default        | What it does                                                                                                                                                                                         |
-| ---------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PREVIEW_BRAND_NAME`   | `Preview`      | The name in every page's header and title, and the Home Screen's name. At most 80 characters.                                                                                                        |
-| `PREVIEW_BRAND_URL`    | none: no link  | Where the header's name links to, such as your website (`http` or `https`).                                                                                                                          |
-| `PREVIEW_ACCENT_COLOR` | `#1d4ed8`      | The accent colour, as hex (`#1d4ed8` or `#15c`): buttons, the current menu item, the focus ring. It must stay readable as text on white (4.5:1, WCAG AA); the dark mode lightens it by itself.       |
-| `PREVIEW_LOGO`         | none: the name | Your logo for the header: an `.svg` or `.png` file inside `DATA_DIR`, given relative to it (`brand/logo.svg`) or as an absolute path inside it. A path that leads out of `DATA_DIR` stops the start. |
-| `PREVIEW_IMPRINT_URL`  | none: no link  | The footer's link to your imprint, on every page. Operators in Germany need it (and the next one).                                                                                                   |
-| `PREVIEW_PRIVACY_URL`  | none: no link  | The footer's link to your privacy policy, on every page.                                                                                                                                             |
+| Variable               | Default          | What it does                                                                                                                                                                                         |
+| ---------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PREVIEW_BRAND_NAME`   | `Preview`        | The name in every page's header and title, and the Home Screen's name. At most 80 characters.                                                                                                        |
+| `PREVIEW_BRAND_URL`    | none: no link    | Where the header's name links to, such as your website (`http` or `https`).                                                                                                                          |
+| `PREVIEW_ACCENT_COLOR` | `#1d4ed8`        | The accent colour, as hex (`#1d4ed8` or `#15c`): buttons, the current menu item, the focus ring. It must stay readable as text on white (4.5:1, WCAG AA); the dark mode lightens it by itself.       |
+| `PREVIEW_LOGO`         | none: the name   | Your logo for the header: an `.svg` or `.png` file inside `DATA_DIR`, given relative to it (`brand/logo.svg`) or as an absolute path inside it. A path that leads out of `DATA_DIR` stops the start. |
+| `PREVIEW_ICON`         | none: the app's  | The browser tab's icon, an `.svg` or `.png` file inside `DATA_DIR`, by the same rules as the logo. The Home Screen's icon stays the app's own.                                                       |
+| `PREVIEW_BRAND_ACCENT` | none: one colour | How `PREVIEW_BRAND_NAME` starts (such as its first word): shown in the accent colour over a dimension line. Anything the name doesn't start with stops the start.                                    |
+| `PREVIEW_IMPRINT_URL`  | none: no link    | The footer's link to your imprint, on every page. Operators in Germany need it (and the next one).                                                                                                   |
+| `PREVIEW_PRIVACY_URL`  | none: no link    | The footer's link to your privacy policy, on every page.                                                                                                                                             |
 
 ## Print figures
 

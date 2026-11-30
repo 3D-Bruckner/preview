@@ -10,7 +10,7 @@ const ICONS = { auto: AutoThemeIcon, light: LightIcon, dark: DarkIcon } as const
 export function ThemeSwitch({ lang, theme }: { lang: Locale; theme: Theme }) {
   const t = copyFor(lang).theme;
   return (
-    <form method="post" action="/api/theme" aria-label={t.label} className="flex items-center gap-3 text-sm text-muted">
+    <form method="post" action="/api/theme" aria-label={t.label} className="flex items-center text-sm text-muted">
       {THEMES.map((k) => {
         const Icon = ICONS[k];
         const on = k === theme;
@@ -21,9 +21,9 @@ export function ThemeSwitch({ lang, theme }: { lang: Locale; theme: Theme }) {
             name="theme"
             value={k}
             aria-pressed={on}
-            className={`inline-flex min-h-8 items-center gap-1.5 border-b-[1.5px] hover:text-ink ${on ? "border-ink text-ink" : "border-transparent"}`}
+            className={`inline-flex min-h-9 items-center gap-1.5 px-1.5 hover:text-ink sm:px-2.5 ${on ? "font-bold text-ink underline decoration-2 underline-offset-[5px]" : ""}`}
           >
-            <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <Icon aria-hidden="true" className="size-[15px] shrink-0" strokeWidth={2} />
             <span className="sr-only sm:not-sr-only">{t[k]}</span>
           </button>
         );

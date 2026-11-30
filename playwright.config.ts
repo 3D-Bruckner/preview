@@ -23,8 +23,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  // The dev server compiles each route on its first request, which on CI's runners can take longer than the default 5 seconds.
-  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
+  // The dev server compiles each route on its first request, which can take longer than the default 5 seconds.
+  expect: { timeout: 15_000 },
   // A test that opens several pages waits for each to compile on its first request.
   timeout: 60_000,
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
@@ -53,7 +53,9 @@ export default defineConfig({
         PREVIEW_SMTP_FROM: "preview <noreply@example.com>",
         // An instance's brand, so the tests see that the pages show the settings' brand and name nobody else.
         PREVIEW_BRAND_NAME: "Test Studio",
+        PREVIEW_BRAND_ACCENT: "Test",
         PREVIEW_LOGO: "brand/logo.svg",
+        PREVIEW_ICON: "brand/logo.svg",
         PREVIEW_IMPRINT_URL: "https://studio.example.com/imprint",
         PREVIEW_SLICER_URL: `http://localhost:${SLICER_PORT}`,
       },
