@@ -1,4 +1,4 @@
-import { openAsBlob } from "node:fs";
+import { diskResponse } from "next-app-kit/files";
 import { versionFile } from "@/backend";
 import { runtime } from "@/app/_lib/runtime";
 
@@ -8,15 +8,6 @@ export async function GET(req: Request, ctx: RouteContext<"/api/versions/[id]/pr
   const rt = runtime();
   if (!(await rt.person(req.headers)) && !(await rt.apiCaller(req))) return new Response(null, { status: 401 });
   const found = versionFile(rt, (await ctx.params).id, "preview");
-  if (!found.ok) return new Response(null, { status: 404 });
-  const body = await openAsBlob(found.value.path, { type: found.value.type });
-  return new Response(body, {
-    headers: {
-      "content-type": found.value.type,
-      "content-length": String(body.size),
-      "cache-control": "private, max-age=3600",
-      "x-content-type-options": "nosniff",
-      "content-security-policy": "default-src 'none'; sandbox",
-    },
-  });
+  const res = found.ok && (await diskResponse(found.value, { inline: true, cache: "private, max-age=3600" }));
+  return res || new Response(null, { status: 404 });
 }

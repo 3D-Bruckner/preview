@@ -7,7 +7,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, s
 import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { signedFileUrl, type LinkSigner } from "next-app-kit/files";
-import { invalid, notFound, ok, type Outcome } from "./outcome";
+import { invalid, notFound, ok, type Outcome } from "next-app-kit/outcome";
 import { FactsError, readFacts, readThumbnail, type Facts } from "./threemf";
 import { mutation, type Runtime } from "./runtime";
 import type { Version } from "./versions";

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createCustomer, customerByToken, getCustomer, listCustomers, renewLink, revokeLink, updateCustomer } from "./customers";
-import type { Outcome } from "./outcome";
+import type { Outcome } from "next-app-kit/outcome";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 
 let rt: TestRuntime;

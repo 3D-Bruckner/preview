@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createCustomer, getCustomer, type Customer } from "./customers";
 import { addVersion } from "./files";
 import { createModel, type Model } from "./models";
-import type { Outcome } from "./outcome";
+import type { Outcome } from "next-app-kit/outcome";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 import { listVersions, type Version } from "./versions";
 import { modelSeenAt, recordView } from "./views";

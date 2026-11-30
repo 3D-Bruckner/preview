@@ -1,7 +1,7 @@
 // Versions: a model's numbered uploads, each with its drawings and when the customer last viewed it. Writing them is backend/files.ts.
 import { factsOf } from "./facts";
 import { figuresOf, type VersionFigures } from "./figures";
-import { notFound, ok, type Outcome } from "./outcome";
+import { notFound, ok, type Outcome } from "next-app-kit/outcome";
 import type { Runtime } from "./runtime";
 
 export type Version = {

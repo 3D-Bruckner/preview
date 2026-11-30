@@ -1,5 +1,5 @@
-import { openAsBlob } from "node:fs";
 import { notFound } from "next/navigation";
+import { diskResponse } from "next-app-kit/files";
 import { customerFile } from "@/backend";
 import { runtime } from "@/app/_lib/runtime";
 
@@ -8,12 +8,6 @@ import { runtime } from "@/app/_lib/runtime";
 // proxy, so no language is picked and no cookie set. Shown in the page, never offered as a download (inline); a stored SVG drawing may
 // carry script, so every file is sandboxed and may load nothing (the CSP), and it is never indexed or framed. A PDF is the exception to
 // the sandbox: Chromium's PDF viewer doesn't open a sandboxed document (it still may load nothing).
-const HEADERS = {
-  "content-disposition": "inline",
-  "cache-control": "private, max-age=3600",
-  "x-content-type-options": "nosniff",
-  "x-robots-tag": "noindex, nofollow",
-};
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
 const csp = (type: string) => (type === "application/pdf" ? CSP : `${CSP}; sandbox`);
 
@@ -21,8 +15,9 @@ export async function GET(_req: Request, ctx: RouteContext<"/k/[token]/files/[ve
   const { token, version, file } = await ctx.params;
   const found = customerFile(runtime(), token, version, file);
   if (!found) notFound();
-  const body = await openAsBlob(found.path, { type: found.type });
-  return new Response(body, {
-    headers: { ...HEADERS, "content-security-policy": csp(found.type), "content-type": found.type, "content-length": String(body.size) },
-  });
+  const { type } = found;
+  const res = await diskResponse(found, { inline: true, show: new Set([type]), cache: "private, max-age=3600", csp: csp(type) });
+  if (!res) notFound();
+  res.headers.set("x-robots-tag", "noindex, nofollow");
+  return res;
 }

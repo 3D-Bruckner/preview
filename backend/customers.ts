@@ -4,7 +4,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { removeModelFiles } from "./files";
 import { isLinkName } from "./links";
-import { conflict, invalid, notFound, ok, type Outcome } from "./outcome";
+import { conflict, invalid, notFound, ok, type Outcome } from "next-app-kit/outcome";
 import { mutation, type Runtime } from "./runtime";
 
 export type Language = "de" | "en";

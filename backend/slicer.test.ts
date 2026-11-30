@@ -6,7 +6,7 @@ import { createCustomer } from "./customers";
 import { resliceVersion, versionFigures } from "./figures";
 import { addVersion, versionFile } from "./files";
 import { createModel } from "./models";
-import type { Outcome } from "./outcome";
+import type { Outcome } from "next-app-kit/outcome";
 import { BACKOFF_MINUTES, enqueueMissing, sliceNext, startSliceWorker } from "./slicer";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 

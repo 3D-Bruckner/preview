@@ -1,7 +1,7 @@
 // Models: what a customer is shown; each has numbered versions (versions.ts).
 import { randomUUID } from "node:crypto";
 import { removeModelFiles } from "./files";
-import { invalid, notFound, ok, type Outcome } from "./outcome";
+import { invalid, notFound, ok, type Outcome } from "next-app-kit/outcome";
 import { mutation, type Runtime } from "./runtime";
 
 export type Model = { id: string; customerId: string; title: string; description: string | null; createdAt: string; updatedAt: string };

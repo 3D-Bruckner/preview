@@ -1,6 +1,6 @@
 // The Store: every query preview makes, bound to one connection. Domain code gets it as rt.store and never sees kysely or better-sqlite3;
 // each table group adds its queries here (one file per group in backend/db/, spread into openStore).
-import { databaseAnswers, openDatabase } from "./connection";
+import { openDatabase } from "./connection";
 import { customerQueries } from "./customers";
 import { feedbackQueries } from "./feedback";
 import { filamentQueries } from "./filaments";
@@ -25,7 +25,7 @@ export type Store = ReturnType<typeof customerQueries> &
 
 /** Opens DATA_DIR/preview.sqlite, migrated to the last schema, and the queries on it. */
 export function openStore(dataDir: string): Store {
-  const { exec, raw } = openDatabase(dataDir);
+  const { exec, transaction, answers, close } = openDatabase(dataDir);
   return {
     ...customerQueries(exec),
     ...modelQueries(exec),
@@ -34,10 +34,8 @@ export function openStore(dataDir: string): Store {
     ...filamentQueries(exec),
     ...feedbackQueries(exec),
     ...messageQueries(exec),
-    // IMMEDIATE: the write lock from the start, so a read then a write never meets another connection's commit in between (which
-    // fails at once with "database is locked", past busy_timeout); nested, it is a savepoint as before.
-    transaction: (fn) => raw.transaction(fn).immediate(),
-    answers: () => databaseAnswers(raw),
-    close: () => raw.close(),
+    transaction,
+    answers,
+    close,
   };
 }

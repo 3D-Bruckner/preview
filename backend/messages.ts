@@ -2,7 +2,7 @@
 // in where they stand (messagefill.ts), neither is required. Without any, the customer's page offers the app's own wording (components/copy).
 import { randomUUID } from "node:crypto";
 import type { MessageTemplateRow } from "./db";
-import { conflict, invalid, notFound, ok, type Outcome } from "./outcome";
+import { conflict, invalid, notFound, ok, type Outcome } from "next-app-kit/outcome";
 import { mutation, type Runtime } from "./runtime";
 
 /** `subject` is the mail's; WhatsApp has none. */

@@ -7,7 +7,7 @@ import type { SignInMail } from "next-app-kit/signin";
 import { signInSettings, type MailWording } from "../accounts";
 import { loadConfig } from "../config";
 import { log } from "../log";
-import type { Mail } from "../mail";
+import type { Mail } from "next-app-kit/mail";
 import { openRuntime, type Runtime } from "../runtime";
 
 /** `mail`: the sign-in mail caught, by address; `sent`: the app's own mail (feedback) caught, in order. */

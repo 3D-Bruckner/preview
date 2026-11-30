@@ -9,7 +9,7 @@ import { customerByToken } from "./customers";
 import type { FeedbackListRow } from "./db";
 import { factsOf } from "./facts";
 import { listFilaments } from "./filaments";
-import { invalid, limited, notFound, ok, type Outcome } from "./outcome";
+import { invalid, limited, notFound, ok, type Outcome } from "next-app-kit/outcome";
 import { mutation, type Runtime } from "./runtime";
 
 export const FEEDBACK_COMMENT_MAX = 2000;

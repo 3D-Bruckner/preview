@@ -8,7 +8,7 @@ import { createCustomer } from "./customers";
 import { addVersion } from "./files";
 import { MCP_INSTRUCTIONS, mcpContext } from "./mcp";
 import { createModel } from "./models";
-import type { Outcome } from "./outcome";
+import type { Outcome } from "next-app-kit/outcome";
 import { OWNER, testRuntime, type TestRuntime } from "./testing/runtime";
 
 let rt: TestRuntime;

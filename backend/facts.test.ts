@@ -5,7 +5,7 @@ import { createCustomer } from "./customers";
 import { factsOf, fillMissingFacts, rereadFacts } from "./facts";
 import { addVersion } from "./files";
 import { createModel } from "./models";
-import type { Outcome } from "./outcome";
+import type { Outcome } from "next-app-kit/outcome";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 import { readFacts } from "./threemf";
 import { listVersions } from "./versions";
