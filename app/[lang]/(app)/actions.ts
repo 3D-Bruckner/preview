@@ -5,7 +5,8 @@
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { createApiToken, revokeApiToken } from "next-app-kit/tokens";
+import * as account from "next-app-kit/account";
+import type { ActionResult, NewToken, TokenResult } from "next-app-kit/account";
 import {
   createCustomer,
   createMessageTemplate,
@@ -37,31 +38,18 @@ async function words(): Promise<Copy> {
   return copyFor((await headers()).get(LANG_HEADER) ?? "");
 }
 
-// ---- API tokens (the kit's; the dev user has none)
+// ---- API tokens (the kit's, which asks for the session itself; the dev user has none)
 
-const EXPIRIES: Record<string, number | null> = { "30": 30, "90": 90, "365": 365, never: null };
-
-export async function addToken(_prev: Result | null, fd: FormData): Promise<Result> {
-  const t = await words();
-  const person = await actionPerson();
-  if (!person) return { ok: false, error: t.common.signedOut };
-  const scope = fd.get("scope") === "read+write" ? "read+write" : "read";
-  const expiry = String(fd.get("expiry") ?? "90");
-  const expiresInDays = Object.hasOwn(EXPIRIES, expiry) ? EXPIRIES[expiry]! : 90;
-  const made = await createApiToken(await runtime().auth(), person.id, { name: String(fd.get("name") ?? "").trim(), scope, expiresInDays });
-  if ("error" in made) return { ok: false, error: t.common.failed };
+export async function createToken(input: NewToken): Promise<TokenResult> {
+  const out = await account.createToken(await headers(), await runtime().auth(), input);
   refresh();
-  return { ok: true, token: made.token };
+  return out;
 }
 
-export async function revokeToken(id: string): Promise<Result> {
-  const t = await words();
-  const person = await actionPerson();
-  if (!person) return { ok: false, error: t.common.signedOut };
-  const out = await revokeApiToken(await runtime().auth(), person.id, id);
-  if (!out.ok) return { ok: false, error: t.common.failed };
+export async function revokeToken(id: string): Promise<ActionResult> {
+  const out = await account.revokeToken(await headers(), await runtime().auth(), id);
   refresh();
-  return { ok: true, message: t.settings.tokens.revoked };
+  return out;
 }
 
 // ---- customers, their links, models (the domain does the work; these only check who asks and put a refusal into words)

@@ -2,7 +2,7 @@
 // Ends this browser's session and goes to the sign-in page; the refresh drops what the router kept of the signed-in pages.
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { authClient } from "@/app/_lib/auth-client";
+import { authClient } from "next-app-kit-ui";
 import { useCopy } from "@/components/CopyProvider";
 import { SignOutIcon } from "@/components/icons";
 import { Notice } from "@/components/Notice";

@@ -58,6 +58,30 @@ test.describe("a browser that asks for German", () => {
     await expect(page.getByRole("main").getByRole("alert")).toHaveText("Dieser Code stimmt nicht oder ist abgelaufen. Bitte einen neuen anfordern.");
   });
 
+  test("a token is made, shown once, and revoked only after asking", async ({ page }) => {
+    await signIn(page, "/settings");
+    await page.waitForLoadState("networkidle");
+    const revoke = page.getByRole("button", { name: "Werkstatt widerrufen" });
+    await page.getByLabel("Name des Tokens").fill("Werkstatt");
+    await page.getByLabel("Rechte").selectOption({ label: "Lesen und schreiben" });
+    await page.getByRole("button", { name: "Token erstellen" }).click();
+    await expect(page.getByText("Jetzt kopieren: Er wird nicht noch einmal gezeigt.")).toBeVisible();
+    const token = await page.getByRole("status").locator("code").innerText();
+    const asked = () => page.request.get("/api/v1/customers", { headers: { authorization: `Bearer ${token}` } });
+    expect((await asked()).status()).toBe(200);
+    const dialog = page.getByRole("dialog", { name: "Werkstatt widerrufen" });
+    await revoke.click();
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(dialog).toBeHidden();
+    expect((await asked()).status()).toBe(200);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/settings.png`, fullPage: true });
+    await revoke.click();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/revoke.png` });
+    await dialog.getByRole("button", { name: "Widerrufen", exact: true }).click();
+    await expect(revoke).toHaveCount(0);
+    expect((await asked()).status()).toBe(401);
+  });
+
   test("the consent page asks the signed-in person", async ({ page }) => {
     await signIn(page, "/consent?client_id=unknown");
     await expect(page.getByRole("heading", { name: "Zugriff erlauben?" })).toBeVisible();
