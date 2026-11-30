@@ -87,6 +87,7 @@ DATA_DIR/
   preview.sqlite   the customers, their models and the models' versions
   auth.sqlite      next-app-kit's: people, sessions, API tokens, MCP clients and grants
   files/<model>/<version>/   a version's model.3mf, preview.png and drawings
+  uploads/         files sent for add_version and not used yet; cleared when the server first uses it after a start, so no backup needs it
   (your logo, if PREVIEW_LOGO points into DATA_DIR)
 ```
 
