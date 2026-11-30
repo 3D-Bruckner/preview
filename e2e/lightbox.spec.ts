@@ -107,7 +107,13 @@ test("the mouse drags too, without the click that follows counting", async ({ pa
   await page.mouse.down();
   await page.mouse.move(500, 400, { steps: 5 });
   await page.mouse.up();
-  await page.waitForTimeout(400); // the click would have closed it, or gone on once more
+  await at(page, 3);
+  // Too short to go on: the picture stays, so the browser does send a click, which must do nothing.
+  await page.mouse.move(700, 400);
+  await page.mouse.down();
+  await page.mouse.move(670, 400, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
   await at(page, 3);
 });
 
