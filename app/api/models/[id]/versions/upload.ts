@@ -24,23 +24,30 @@ export async function uploadVersion(rt: Runtime, req: Request, modelId: string):
   let upload: Multipart;
   try {
     // The kit caps each file; the request's total is checked below. No single file may exceed the total either.
-    upload = await readMultipart(req, { maxFileBytes: maxBytes, maxFiles: MAX_DRAWINGS + 2, types: UPLOAD_TYPES });
+    const rule = { types: UPLOAD_TYPES, maxFileBytes: maxBytes };
+    upload = await readMultipart(req, {
+      files: { model: { ...rule, maxFiles: 1 }, preview: { ...rule, maxFiles: 1 }, drawing: { ...rule, maxFiles: MAX_DRAWINGS } },
+      strict: true,
+    });
   } catch (e) {
     if (!(e instanceof MultipartError)) throw e;
     rt.log.info({ modelId, status: e.status, code: e.code }, "version upload refused");
-    const text = { too_large: t.tooLarge, wrong_type: t.notAccepted, too_many: t.tooManyDrawings }[e.code as string] ?? t.incomplete;
-    return refuse(e.status, text);
+    return refuse(e.status, e.code === "too_large" ? t.tooLarge : t.incomplete);
   }
   try {
+    const [problem] = upload.problems;
+    if (problem) {
+      rt.log.info({ modelId, code: problem.code, field: problem.field }, "version upload refused");
+      if (problem.code === "too_large") return refuse(413, t.tooLarge);
+      if (problem.code === "too_many") return refuse(400, { model: t.noModelFile, preview: t.onePreview }[problem.field] ?? t.tooManyDrawings);
+      return refuse(400, problem.code === "empty" ? t.incomplete : t.notAccepted);
+    }
     if (upload.files.reduce((sum, f) => sum + f.size, 0) > maxBytes) return refuse(413, t.tooLarge);
     const named = (field: string) => upload.files.filter((f) => f.field === field);
-    const [threemf, ...moreModels] = named("model");
-    const [preview, ...morePreviews] = named("preview");
+    const [threemf] = named("model");
+    const [preview] = named("preview");
     const drawings = named("drawing");
-    if (!threemf || moreModels.length) return refuse(400, t.noModelFile);
-    if (morePreviews.length) return refuse(400, t.onePreview);
-    if (drawings.length > MAX_DRAWINGS) return refuse(400, t.tooManyDrawings);
-    if (named("model").length + named("preview").length + drawings.length !== upload.files.length) return refuse(400, t.notAccepted);
+    if (!threemf) return refuse(400, t.noModelFile);
     const added = await addVersion(rt, modelId, { threemf, preview, drawings, note: upload.fields.note });
     if (!added.ok)
       return refuse(

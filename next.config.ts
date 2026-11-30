@@ -7,8 +7,8 @@ const nextConfig: NextConfig = {
   // WeakMap, so every route and instrumentation.ts must share one copy of the kit, not one bundled into each.
   serverExternalPackages: ["pino", "better-sqlite3", "next-app-kit"],
   // The kit's command for the server's operator (`node node_modules/next-app-kit/dist/cli.js token …`, docs/configuration.md) is imported
-  // by no route, so the standalone build wouldn't trace it.
-  outputFileTracingIncludes: { "/**": ["./node_modules/next-app-kit/dist/**"] },
+  // by no route, so the standalone build wouldn't trace it. It is Sesamcp's command, which also imports its service's config reader (yaml).
+  outputFileTracingIncludes: { "/**": ["next-app-kit/dist", "sesamcp/dist", "yaml"].map((p) => `./node_modules/${p}/**`) },
   // Tests, fixtures and test helpers under backend/ are imported by no route (the e2e seed and unit tests reach them), so they stay out of the image.
   outputFileTracingExcludes: { "*": ["backend/**/*.test.ts", "backend/fixtures/**", "backend/testing/**"] },
   // The root layout is in app/[lang] (conventions: code/language), so an address no route matches gets app/global-not-found.tsx.
