@@ -1,16 +1,20 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { useCopy } from "@/components/CopyProvider";
-import { Dialog } from "@/components/Dialog";
-import { CopyIcon, EditIcon } from "@/components/icons";
+import { ConfirmDialog, Dialog } from "@/components/Dialog";
+import { CopyIcon, DeleteIcon, EditIcon } from "@/components/icons";
 import { Notice } from "@/components/Notice";
 import { ui } from "@/components/ui";
-import { saveModel, type Result } from "../../actions";
+import { removeModel, saveModel, type Result } from "../../actions";
 
-// The pencil by the model's title: the title and the description the customer sees under it, in a dialog that closes once saved.
-export function EditModel({ model }: { model: { id: string; title: string; description: string } }) {
+// The pencil by the model's title: the title and the description the customer sees under it, in a dialog that closes once saved. From it
+// the model is deleted too, after a question that says what goes with it.
+export function EditModel({ model, versions, feedback }: { model: { id: string; title: string; description: string }; versions: number; feedback: number }) {
   const t = useCopy();
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [removed, setRemoved] = useState<Result | null>(null);
+  const [removing, start] = useTransition();
   const [result, submit, pending] = useActionState(async (prev: Result | null, fd: FormData) => {
     const r = await saveModel(prev, fd);
     if (r.ok) setOpen(false);
@@ -34,6 +38,17 @@ export function EditModel({ model }: { model: { id: string; title: string; descr
             <span className={ui.hint}>{t.admin.customer.modelDescriptionHint}</span>
           </label>
           <div className="flex flex-wrap justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setAsking(true);
+              }}
+              className={`${ui.danger} mr-auto`}
+            >
+              <DeleteIcon aria-hidden="true" className={ui.iconSize} />
+              {t.admin.model.remove}
+            </button>
             <button type="button" onClick={() => setOpen(false)} className={ui.secondary}>
               {t.common.cancel}
             </button>
@@ -44,6 +59,24 @@ export function EditModel({ model }: { model: { id: string; title: string; descr
           {result && !result.ok && <Notice result={result} />}
         </form>
       </Dialog>
+      <ConfirmDialog
+        open={asking}
+        title={t.admin.model.removeModelTitle(model.title)}
+        text={
+          <>
+            <p>{t.admin.model.removeModelConfirm(versions, feedback)}</p>
+            <Notice result={removed} />
+          </>
+        }
+        confirm={t.admin.model.remove}
+        cancel={t.common.cancel}
+        busy={removing}
+        onClose={() => {
+          setAsking(false);
+          setRemoved(null);
+        }}
+        onConfirm={() => start(async () => setRemoved(await removeModel(model.id)))}
+      />
     </>
   );
 }

@@ -10,9 +10,9 @@ import { createCustomer, deleteCustomer, getCustomer, listCustomers, renewLink, 
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
-import { deleteVersion } from "./files";
+import { deleteVersion, versionDownload } from "./files";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
-import { createModel, listModels, updateModel } from "./models";
+import { createModel, deleteModel, listModels, updateModel } from "./models";
 import type { Outcome } from "./outcome";
 import type { Runtime } from "./runtime";
 import {
@@ -29,8 +29,12 @@ import {
   messageJson,
   messagePatchSchema,
   messageSchema,
+  deletedModel,
+  deletedModelSchema,
   deletedVersion,
   deletedVersionSchema,
+  downloadJson,
+  downloadSchema,
   linkNameSchema,
   filamentInputSchema,
   filamentJson,
@@ -244,6 +248,24 @@ export function mcpTools(rt: Runtime): Tool[] {
       },
     }),
     defineTool({
+      name: "delete_model",
+      description:
+        "Delete a model for good, with all its versions, files and feedback; it can't be undone. Ask the person first. To delete one version, use delete_version.",
+      input: z.object({ id: z.string().min(1).describe("The model's id (list_models).") }),
+      output: deletedModelSchema,
+      annotations: DELETE,
+      handle: async ({ id }) => {
+        const d = deleteModel(rt, id);
+        if (!d.ok) return refused(d);
+        return {
+          ...deletedModel(d.value),
+          guidance: [
+            `Deleted for good, with ${d.value.versions} version(s), their files and feedback; the customer and their other models stay, and a link to this model opens nothing any more.`,
+          ],
+        };
+      },
+    }),
+    defineTool({
       name: "list_versions",
       description: "A model's versions, newest first, each with its number, note and drawings.",
       input: z.object({ modelId: z.string().min(1).describe("The model's id (list_models).") }),
@@ -255,6 +277,23 @@ export function mcpTools(rt: Runtime): Tool[] {
         return {
           versions: v.value.map(versionJson),
           guidance: [v.value.length === 0 ? `No versions yet. ${UPLOAD(modelId)}` : `The customer sees all ${v.value.length} on their link, the newest first.`],
+        };
+      },
+    }),
+    defineTool({
+      name: "download_version",
+      description: "A short-lived link to a version's 3MF as it was uploaded, to fetch it from a shell; its bytes never pass through the conversation.",
+      input: z.object({ version_id: z.string().min(1).describe("The version's id (list_versions).") }),
+      output: downloadSchema,
+      annotations: READ,
+      handle: async ({ version_id }) => {
+        const d = versionDownload(rt, version_id);
+        if (!d.ok) return refused(d);
+        return {
+          ...downloadJson(d.value),
+          guidance: [
+            `Fetch it with curl -fL -o <file> "<url>"; the link works until ${d.value.expiresAt}, for whoever has it, so don't pass it on. filename is what to call the file.`,
+          ],
         };
       },
     }),

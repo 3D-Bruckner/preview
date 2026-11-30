@@ -2,8 +2,7 @@
 // customerByToken is the one gate every customer-facing read goes through. Renewing replaces the token, revoking deletes it, and the
 // operator may put a name of their choice in its place (links.ts): easy to say, but anyone can guess it.
 import { randomBytes, randomUUID } from "node:crypto";
-import { rmSync } from "node:fs";
-import { join } from "node:path";
+import { removeModelFiles } from "./files";
 import { isLinkName } from "./links";
 import { conflict, invalid, notFound, ok, type Outcome } from "./outcome";
 import { mutation, type Runtime } from "./runtime";
@@ -120,8 +119,7 @@ export function setLinkName(rt: Runtime, id: string, name: string): Outcome<Cust
 export const revokeLink = (rt: Runtime, customerId: string): Outcome<Customer> => setLink(rt, customerId, null);
 
 /**
- * Deletes a customer for good: their link, models, versions, feedback and the models' files. The files go once the rows are gone; a folder
- * that can't be removed is logged, by its model's id, and no longer reachable.
+ * Deletes a customer for good: their link, models, versions, feedback and the models' files. The files go once the rows are gone.
  */
 export function deleteCustomer(rt: Runtime, id: string): Outcome<{ id: string; models: number }> {
   const out = mutation(rt, (): Outcome<string[]> => {
@@ -131,13 +129,7 @@ export function deleteCustomer(rt: Runtime, id: string): Outcome<{ id: string; m
     return ok(models);
   });
   if (!out.ok) return out;
-  for (const model of out.value) {
-    try {
-      rmSync(join(rt.config.dataDir, "files", model), { recursive: true, force: true });
-    } catch (e) {
-      rt.log.error({ model, code: (e as NodeJS.ErrnoException).code }, "a deleted model's files could not be removed");
-    }
-  }
+  for (const model of out.value) removeModelFiles(rt, model);
   return ok({ id, models: out.value.length });
 }
 

@@ -645,6 +645,42 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteModel",
+        "summary": "Delete a model for good, with its versions, files and feedback; the customer stays",
+        "description": "The REST counterpart of the MCP tool `delete_model`.",
+        "tags": ["Models"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The model's id", "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "Which was deleted, and with how many versions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1 },
+                    "customer_id": { "type": "string", "minLength": 1 },
+                    "versions": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+                  },
+                  "required": ["id", "customer_id", "versions"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
       }
     },
     "/models/{id}/versions": {
@@ -744,6 +780,41 @@
                     }
                   },
                   "required": ["versions"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/versions/{id}/download": {
+      "get": {
+        "operationId": "downloadVersion",
+        "summary": "A short-lived link to the version's 3MF, which works without signing in",
+        "description": "The REST counterpart of the MCP tool `download_version`.",
+        "tags": ["Models"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The version's id", "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "The link, until when it works, and the file's name and size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": { "type": "string" },
+                    "expires_at": { "type": "string" },
+                    "filename": { "type": "string" },
+                    "size": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
+                  },
+                  "required": ["url", "expires_at", "filename", "size"],
                   "additionalProperties": false
                 }
               }

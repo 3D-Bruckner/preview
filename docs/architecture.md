@@ -52,7 +52,7 @@ The operator keeps any number of message templates (`backend/messages.ts`, table
 
 `deleteCustomer` deletes a customer for good: rows in one transaction (versions, drawings, slicing, views and feedback by their foreign keys), then each model's folder under `files/`.
 
-`deleteVersion` deletes one version the same way. Its number is not given again (`models.last_version`), so "Version 3" in an old message never means another file. The web app's model page offers each version's 3MF as it was uploaded (`app/api/versions/[id]/3mf`, a session or an API token); a customer's page never does.
+`deleteModel` deletes one model the same way; its customer, their link and their other models stay. `deleteVersion` deletes one version. Its number is not given again (`models.last_version`), so "Version 3" in an old message never means another file. The web app's model page offers each version's 3MF as it was uploaded (`app/api/versions/[id]/3mf`, a session, an API token or a link `download_version` signed, which works for ten minutes: the kit's signed links); a customer's page never does.
 
 ## When the customer looked
 

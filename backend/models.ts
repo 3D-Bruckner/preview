@@ -1,5 +1,6 @@
 // Models: what a customer is shown; each has numbered versions (versions.ts).
 import { randomUUID } from "node:crypto";
+import { removeModelFiles } from "./files";
 import { invalid, notFound, ok, type Outcome } from "./outcome";
 import { mutation, type Runtime } from "./runtime";
 
@@ -50,6 +51,21 @@ export function updateModel(rt: Runtime, id: string, input: { title?: string; de
     if (!rt.store.updateModel(id, set)) return notFound(`No model ${id}.`);
     return ok(model(rt.store.model(id)!));
   });
+}
+
+/**
+ * Deletes a model for good, with its versions, files and feedback; the customer and their link stay. The files go once the rows are gone.
+ */
+export function deleteModel(rt: Runtime, id: string): Outcome<{ id: string; customerId: string; versions: number }> {
+  const out = mutation(rt, (): Outcome<{ id: string; customerId: string; versions: number }> => {
+    const m = rt.store.model(id);
+    if (!m) return notFound(`No model ${id}.`);
+    const versions = rt.store.versionsOfModel(id).length;
+    rt.store.deleteModel(id);
+    return ok({ id, customerId: m.customer_id, versions });
+  });
+  if (out.ok) removeModelFiles(rt, id);
+  return out;
 }
 
 /** Every model, newest first, or one customer's. */

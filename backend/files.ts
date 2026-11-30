@@ -3,9 +3,10 @@
 // name or the type its sender declared. An upload is all or nothing: a refusal before anything is written leaves no folder, and a failure
 // after the files moved removes the version's folder, so neither a row nor a file stays.
 import { randomUUID } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { unzipSync } from "fflate";
+import { signedFileUrl, type LinkSigner } from "next-app-kit/files";
 import { invalid, notFound, ok, type Outcome } from "./outcome";
 import { FactsError, readFacts, readThumbnail, type Facts } from "./threemf";
 import { mutation, type Runtime } from "./runtime";
@@ -163,6 +164,15 @@ export function deleteVersion(rt: Runtime, id: string): Outcome<{ id: string; mo
   return out;
 }
 
+/** Removes a deleted model's files; a folder that can't be removed is logged, by its model's id, and no longer reachable. */
+export function removeModelFiles(rt: Runtime, model: string): void {
+  try {
+    rmSync(join(rt.config.dataDir, "files", model), { recursive: true, force: true });
+  } catch (e) {
+    rt.log.error({ model, code: (e as NodeJS.ErrnoException).code }, "a deleted model's files could not be removed");
+  }
+}
+
 /** What a version's 3MF is called when it is downloaded: its model's title and its number, without what a file name can't hold. */
 export function downloadName(rt: Runtime, versionId: string): string {
   const v = rt.store.version(versionId);
@@ -191,4 +201,18 @@ export function versionFile(rt: Runtime, versionId: string, kind: "3mf" | "previ
   }
   const path = join(versionDir(rt, version.model_id, version.id), name);
   return existsSync(path) ? ok({ path, type }) : notFound("The file is not on disk.");
+}
+
+/** How long a link to a version's 3MF works, in minutes. */
+const DOWNLOAD_MINUTES = 10;
+
+/** Signs and checks the links to a version's 3MF (the kit's signed links); the purpose keeps them apart from any other link of the app's. */
+export const versionDownloadSigner = (rt: Runtime): LinkSigner => ({ secret: rt.config.secret, purpose: "preview version 3mf", now: rt.clock });
+
+/** A link that downloads a version's 3MF for a few minutes without signing in: how a tool gives the file out without its bytes in the conversation. */
+export function versionDownload(rt: Runtime, id: string): Outcome<{ url: string; expiresAt: string; filename: string; size: number }> {
+  const file = versionFile(rt, id, "3mf");
+  if (!file.ok) return file;
+  const link = signedFileUrl(versionDownloadSigner(rt), `${rt.config.publicUrl}/api/versions/${id}/3mf`, id, DOWNLOAD_MINUTES);
+  return ok({ url: link.url, expiresAt: link.expires_at, filename: downloadName(rt, id), size: statSync(file.value.path).size });
 }

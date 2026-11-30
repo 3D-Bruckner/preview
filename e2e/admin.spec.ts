@@ -1,4 +1,5 @@
 // The admin pages: the person who runs the instance manages customers, their links, models and versions. Signed out, none opens.
+import { signedFileUrl } from "next-app-kit/files";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -193,6 +194,46 @@ test("delete a customer after being asked; their link and models are gone", asyn
   await expect(page).toHaveURL(/:3310\/$/);
   await expect(page.getByText(c.name)).toHaveCount(0);
   for (const path of [`/models/${m.id}`, `/k/${c.link}`]) expect((await page.goto(path))?.status()).toBe(404);
+});
+
+test("delete a model after being asked; the customer and their other models stay", async ({ page }) => {
+  const c = customer(unique("Mia"));
+  const gone = model(c, "Falsch");
+  const kept = model(c, "Richtig");
+  await version(gone);
+  await signIn(page, `/models/${gone.id}`);
+  const ask = async () => {
+    await page.getByRole("button", { name: "Titel und Beschreibung bearbeiten" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Modell löschen" }).click();
+    await expect(page.getByRole("dialog")).toContainText("seine Version mit allen Dateien werden endgültig gelöscht");
+  };
+  await ask();
+  await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Falsch" })).toBeVisible();
+  await ask();
+  await page.getByRole("dialog").getByRole("button", { name: "Modell löschen" }).click();
+  await expect(page).toHaveURL(new RegExp(`/customers/${c.id}$`));
+  await expect(page.getByText("Richtig")).toBeVisible();
+  await expect(page.getByText("Falsch")).toHaveCount(0);
+  for (const path of [`/models/${gone.id}`, `/k/${c.link}/${gone.id}`]) expect((await page.goto(path))?.status()).toBe(404);
+  expect((await page.goto(`/models/${kept.id}`))?.status()).toBe(200);
+});
+
+test("a signed link downloads the 3MF without signing in; a changed one, or another version's, does not", async ({ request, baseURL }) => {
+  const m = model(customer(unique("Lena")), "Rampe");
+  const [a, b] = [await version(m), await version(m)];
+  // The server's secret (playwright.config.ts) and the purpose versionDownloadSigner uses.
+  const signer = { secret: "e2e-secret-".padEnd(48, "x"), purpose: "preview version 3mf", now: () => new Date() };
+  const at = (id: string, minutes: number) => signedFileUrl(signer, `${baseURL}/api/versions/${id}/3mf`, id, minutes).url;
+  const ok = await request.get(at(a.id, 10));
+  expect(ok.status()).toBe(200);
+  expect((await ok.body()).equals(readFileSync(FIXTURE("ramp.3mf").path))).toBe(true);
+  expect(ok.headers()["content-disposition"]).toContain("attachment");
+  for (const bad of [at(a.id, 10).replace(a.id, b.id), at(a.id, -1), `${at(a.id, 10)}x`, at("nope", 10).replace("nope", "nope2")])
+    expect((await request.get(bad)).status()).toBe(403);
+  expect((await request.get(at("nope", 10))).status()).toBe(404);
+  // The link is the 3MF's only: nothing else opens with it.
+  expect((await request.get(at(a.id, 10).replace("/3mf", "/preview"))).status()).toBe(401);
 });
 
 test("templates of one's own are picked on the customer's page and edited for one message", async ({ page }) => {

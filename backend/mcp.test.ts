@@ -252,6 +252,34 @@ describe("delete_version", () => {
   });
 });
 
+describe("delete_model", () => {
+  it("deletes the model with its versions and says the customer stays", async () => {
+    const me = await owner();
+    const c = await tool<{ id: string }>("create_customer", { name: "Anna" }, me);
+    const m = await tool<{ id: string }>("create_model", { customerId: c.id, title: "Vase" }, me);
+    const d = await tool("delete_model", { id: m.id }, me);
+    expect(d).toMatchObject({ id: m.id, customer_id: c.id, versions: 0 });
+    expect(said(d)).toMatch(/customer/);
+    expect(await refusal("delete_model", { id: m.id }, me)).toMatch(/No model/);
+  });
+});
+
+describe("download_version", () => {
+  it("answers a link to the 3MF that says when it runs out", async () => {
+    const me = await owner();
+    const c = await tool<{ id: string }>("create_customer", { name: "Anna" }, me);
+    const m = await tool<{ id: string }>("create_model", { customerId: c.id, title: "Vase" }, me);
+    const at = (n: string) => ({ path: join(import.meta.dirname, "fixtures", n) });
+    const v = await addVersion(rt, m.id, { threemf: at("ramp.3mf"), preview: at("preview.png"), drawings: [] });
+    if (!v.ok) throw new Error(v.message);
+    const d = await tool<{ url: string; expires_at: string; filename: string }>("download_version", { version_id: v.value.id }, me);
+    expect(d.url).toMatch(new RegExp(`/api/versions/${v.value.id}/3mf\\?exp=\\d+&sig=`));
+    expect(d.filename).toBe("Vase v1.3mf");
+    expect(said(d)).toMatch(/curl/);
+    expect(await refusal("download_version", { version_id: "nope" }, me)).toMatch(/No version/);
+  });
+});
+
 describe("a customer's own address", () => {
   it("set_link_name puts the page at /<name>, renew_link back at a secret link", async () => {
     const me = await owner();

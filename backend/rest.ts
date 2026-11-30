@@ -21,9 +21,9 @@ import {
 import { rereadFacts } from "./facts";
 import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
-import { deleteVersion } from "./files";
+import { deleteVersion, versionDownload } from "./files";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
-import { createModel, listModels, updateModel } from "./models";
+import { createModel, deleteModel, listModels, updateModel } from "./models";
 import type { Outcome, Reason } from "./outcome";
 import type { Runtime } from "./runtime";
 import {
@@ -39,8 +39,12 @@ import {
   messageJson,
   messagePatchSchema,
   messageSchema,
+  deletedModel,
+  deletedModelSchema,
   deletedVersion,
   deletedVersionSchema,
+  downloadJson,
+  downloadSchema,
   linkNameSchema,
   filamentInputSchema,
   filamentJson,
@@ -242,6 +246,18 @@ export const REST_OPS: Op<Runtime>[] = [
     handle: ({ ctx, params, body }) => answer(updateModel(ctx, params.id!, body as { title?: string; description?: string }), 200, (m) => modelOf(ctx, m)),
   },
   {
+    method: "DELETE",
+    path: "/models/{id}",
+    operationId: "deleteModel",
+    tool: "delete_model",
+    summary: "Delete a model for good, with its versions, files and feedback; the customer stays",
+    tag: "Models",
+    params: MODEL_ID,
+    ok: { status: 200, description: "Which was deleted, and with how many versions", schema: deletedModelSchema },
+    errors: [401, 403, 404],
+    handle: ({ ctx, params }) => answer(deleteModel(ctx, params.id!), 200, deletedModel),
+  },
+  {
     method: "GET",
     path: "/models/{id}/versions",
     operationId: "listVersions",
@@ -252,6 +268,18 @@ export const REST_OPS: Op<Runtime>[] = [
     ok: { status: 200, description: "The versions", schema: z.object({ versions: z.array(versionSchema) }) },
     errors: [401, 404],
     handle: ({ ctx, params }) => answer(listVersions(ctx, params.id!), 200, (v) => ({ versions: v.map(versionJson) })),
+  },
+  {
+    method: "GET",
+    path: "/versions/{id}/download",
+    operationId: "downloadVersion",
+    tool: "download_version",
+    summary: "A short-lived link to the version's 3MF, which works without signing in",
+    tag: "Models",
+    params: { id: "The version's id" },
+    ok: { status: 200, description: "The link, until when it works, and the file's name and size", schema: downloadSchema },
+    errors: [401, 404],
+    handle: ({ ctx, params }) => answer(versionDownload(ctx, params.id!), 200, downloadJson),
   },
   {
     method: "DELETE",

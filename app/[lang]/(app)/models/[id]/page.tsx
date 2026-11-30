@@ -63,7 +63,7 @@ export default async function ModelAdminPage({ params, searchParams }: PageProps
         <div className="min-w-0">
           <div className="flex items-center gap-3">
             <h1 className={`${ui.h1} break-words md:text-[2.25rem]`}>{m.title}</h1>
-            <EditModel model={{ id: m.id, title: m.title, description: m.description ?? "" }} />
+            <EditModel model={{ id: m.id, title: m.title, description: m.description ?? "" }} versions={versions.value.length} feedback={feedback.length} />
           </div>
           {m.description && <p className="mt-2 max-w-[42rem] text-muted">{m.description}</p>}
         </div>
