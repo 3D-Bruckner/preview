@@ -1,8 +1,9 @@
 // The MCP tools (backend/mcp.ts) through the kit's MCP server, as /mcp serves them (callTool: schemas and all, without a token): each
 // tool's result with its guidance, and the tools acting for their caller.
 import { mcpRoute, type McpContext, type Who } from "next-app-kit/mcp";
-import { callTool, signedInCookie } from "next-app-kit/testing";
+import { callTool, checkRoutesMirrorTools, signedInCookie } from "next-app-kit/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createCustomer } from "./customers";
 import { addVersion } from "./files";
@@ -161,7 +162,7 @@ describe("models", () => {
     const m = await tool<{ id: string; link_url: string | null; admin_url: string }>("create_model", { customerId: c.id, title: "Bracket" }, me);
     expect(m.link_url).toBe(`${c.link_url}/${m.id}`);
     expect(m.admin_url).toBe(`${BASE}/models/${m.id}`);
-    expect(said(m)).toMatch(new RegExp(`POST /api/models/${m.id}/versions`));
+    expect(said(m)).toMatch(/create_upload.*add_version/);
     await tool("revoke_link", { id: c.id }, me);
     expect((await tool<{ link_url: string | null }>("update_model", { id: m.id, title: "Bracket 2" }, me)).link_url).toBeNull();
     expect(await refusal("create_model", { customerId: "nope", title: "x" }, me)).toMatch(/No customer/);
@@ -178,7 +179,7 @@ describe("models", () => {
     expect(mine.models.map((x) => x.id)).toEqual([m.id]);
     const v = await tool<{ versions: unknown[] }>("list_versions", { modelId: m.id }, me);
     expect(v.versions).toEqual([]);
-    expect(said(v)).toMatch(/\/api\/models\/.*\/versions/);
+    expect(said(v)).toMatch(/create_upload.*add_version/);
     expect(await refusal("list_versions", { modelId: "nope" }, me)).toMatch(/No model/);
   });
 });
@@ -345,3 +346,73 @@ function value<T>(o: Outcome<T>): T {
   if (!o.ok) throw new Error(`expected ok, got ${o.reason}: ${o.message}`);
   return o.value;
 }
+
+describe("add_version", () => {
+  const bytes = (n: string) => readFileSync(join(import.meta.dirname, "fixtures", n));
+  const sent = async (n: string, me: Who, body: Buffer = bytes(n)) => {
+    const u = await tool<{ upload_id: string; upload_url: string }>("create_upload", { filename: n, size: body.length }, me);
+    const url = new URL(u.upload_url);
+    expect(url.origin + url.pathname.replace(/[^/]+$/, "")).toBe(`${BASE}/api/uploads/`);
+    const res = await rt.uploads().receive(new Request(u.upload_url, { method: "PUT", body: new Uint8Array(body) }), url.pathname.split("/").at(-1)!);
+    expect(res.status).toBe(201);
+    return u.upload_id;
+  };
+  const model = async (me: Who) => {
+    const c = await tool<{ id: string }>("create_customer", { name: "Anna" }, me);
+    return (await tool<{ id: string }>("create_model", { customerId: c.id, title: "Vase" }, me)).id;
+  };
+  const waiting = () => readdirSync(join(rt.config.dataDir, "uploads"));
+
+  it("adds the sent files as the next version, says where it is, and takes the uploads away", async () => {
+    const me = await owner();
+    const modelId = await model(me);
+    const [threemf, preview, drawing] = [await sent("ramp.3mf", me), await sent("preview.png", me), await sent("preview.png", me)];
+    const v = await tool<{ id: string; number: number; note: string }>("add_version", { modelId, threemf, preview, drawings: [drawing], note: "Neu" }, me);
+    expect(v).toMatchObject({ number: 1, note: "Neu" });
+    expect(said(v)).toContain(`${BASE}/k/`);
+    expect(rt.store.drawingsOfVersions([v.id])).toHaveLength(1);
+    expect(readFileSync(join(rt.config.dataDir, "files", modelId, v.id, "model.3mf")).equals(bytes("ramp.3mf"))).toBe(true);
+    expect(waiting()).toEqual([]);
+    expect(await refusal("add_version", { modelId, threemf, preview }, me)).toMatch(/no upload/);
+  });
+
+  it("keeps the files for another try when it refuses, and adds nothing", async () => {
+    const me = await owner();
+    const modelId = await model(me);
+    const [threemf, preview] = [await sent("ramp.3mf", me), await sent("preview.png", me)];
+    expect(await refusal("add_version", { modelId: "nope", threemf, preview }, me)).toMatch(/No model/);
+    expect(await refusal("add_version", { modelId, threemf: preview, preview: threemf }, me)).toMatch(/not a 3MF/);
+    expect(rt.store.versionsOfModel(modelId)).toEqual([]);
+    expect(await tool("add_version", { modelId, threemf, preview }, me)).toMatchObject({ number: 1 });
+  });
+
+  it("takes no upload of another client's, and not more than the limit together", async () => {
+    const me = await owner();
+    const modelId = await model(me);
+    const threemf = await sent("ramp.3mf", me);
+    expect(await refusal("add_version", { modelId, threemf }, { ...me, clientId: "another" })).toMatch(/no upload/);
+    const big = Buffer.alloc(60 * 1024 * 1024, 1);
+    const [a, b] = [await sent("a.3mf", me, big), await sent("b.png", me, big)];
+    expect(await refusal("add_version", { modelId, threemf: a, preview: b }, me)).toMatch(/over the limit of 100 MB/);
+  });
+
+  it("says in create_model's guidance how a version gets there, and that the person is asked", async () => {
+    const me = await owner();
+    const c = await tool<{ id: string }>("create_customer", { name: "Anna" }, me);
+    expect(said(await tool("create_model", { customerId: c.id, title: "V" }, me))).toMatch(/create_upload.*add_version.*Ask the person/);
+  });
+});
+
+it("every route handler under app/api has a tool, or a reason why not", () => {
+  checkRoutesMirrorTools(
+    join(import.meta.dirname, "..", "app", "api"),
+    {
+      language: { noTool: "a switch of the page, kept in the browser's cookie" },
+      theme: { noTool: "a switch of the page, kept in the browser's cookie" },
+      "models/[id]/versions": { tool: "add_version" },
+      "versions/[id]/3mf": { tool: "download_version" },
+      "versions/[id]/preview": { noTool: "the web app's own picture of a version" },
+    },
+    ctx.tools,
+  );
+});
