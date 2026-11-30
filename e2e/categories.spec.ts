@@ -99,6 +99,14 @@ test("the operator changes the order with the arrows, the focus staying, and the
   await expect(up).toBeFocused();
   await expect(dialog.getByRole("status").filter({ hasText: "Topf: Platz 1 von 4" })).toHaveCount(1);
   await expect(up).toHaveAttribute("aria-disabled", "true");
+  // Down and up again: moving a row down takes its element out of the page for a moment.
+  const down = dialog.getByRole("button", { name: "Topf nach unten" });
+  await down.focus();
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Enter");
+  await expect(down).toBeFocused();
+  await up.focus();
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("status").filter({ hasText: "Topf: Platz 1 von 4" })).toHaveCount(1);
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toBeHidden();
   await page.goto(`/k/${c.link}`);
