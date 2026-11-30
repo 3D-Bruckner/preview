@@ -5,7 +5,7 @@ import { customerFile, customerLanguage, customerModel, customerView } from "./c
 import { addVersion } from "./files";
 import { emptyFacts } from "./threemf";
 import { createModel, type Model } from "./models";
-import type { Outcome } from "./outcome";
+import type { Outcome } from "next-app-kit/outcome";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 import type { Version } from "./versions";
 

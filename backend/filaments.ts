@@ -2,7 +2,7 @@
 // (feedback.ts). An unavailable one is kept, and still names a file's filament (filamentName), but isn't offered.
 import { randomUUID } from "node:crypto";
 import type { FilamentRow } from "./db";
-import { invalid, notFound, ok, type Outcome } from "./outcome";
+import { invalid, notFound, ok, type Outcome } from "next-app-kit/outcome";
 import { mutation, type Runtime } from "./runtime";
 
 export type Filament = {

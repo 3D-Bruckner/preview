@@ -2,7 +2,8 @@
 // built from it). Each operation calls the same domain functions as the MCP tool it mirrors (conventions: architecture/mcp-first) and
 // names it, or says why none. A domain refusal answers by its reason: not found 404, invalid 400, conflict 409. A read token may only GET
 // (the kit refuses the rest with 403).
-import { fail, openApiDocument, type OpenApiInfo, type Op, type Reply } from "next-app-kit/rest";
+import { answer } from "next-app-kit/outcome";
+import { fail, openApiDocument, type OpenApiInfo, type Op } from "next-app-kit/rest";
 import { createApiToken, listApiTokens, revokeApiToken, type RestCaller } from "next-app-kit/tokens";
 import * as z from "zod";
 import { API_TOKEN_PREFIX } from "./accounts";
@@ -24,7 +25,6 @@ import { createFilament, deleteFilament, listFilaments, updateFilament, type Fil
 import { deleteVersion, versionDownload } from "./files";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
 import { createModel, deleteModel, listModels, updateModel } from "./models";
-import type { Outcome, Reason } from "./outcome";
 import type { Runtime } from "./runtime";
 import {
   customerInputSchema,
@@ -82,13 +82,6 @@ export const OPEN_API: OpenApiInfo = {
   ],
   bearer: `An API token (\`${API_TOKEN_PREFIX}…\`, made in the web app or with create_api_token; a \`read\` token may only GET), or an OAuth access token from this instance issued for this API (\`resource=<base>/api/v1\`). A token for /mcp is refused here.`,
 };
-
-const STATUS: Record<Reason, number> = { not_found: 404, invalid: 400, conflict: 409, limited: 429 };
-
-/** A domain outcome as a reply: `status` with `body(value)`, or the refusal's status and message. */
-function answer<T>(o: Outcome<T>, status: number, body: (v: T) => unknown): Reply {
-  return o.ok ? { status, body: body(o.value) } : fail(STATUS[o.reason], o.message);
-}
 
 const customerBody = (ctx: Runtime) => (c: Customer) => customerJson(ctx.config.publicUrl, c);
 

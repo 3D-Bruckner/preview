@@ -35,14 +35,13 @@ export { listFeedback, markFeedbackSeen, sendFeedback, unseenFeedback, type Feed
 export { createFilament, deleteFilament, filamentName, listFilaments, updateFilament, type Filament } from "./filaments";
 export { startSliceWorker } from "./slicer";
 export { addVersion, deleteVersion, downloadName, UPLOAD_TYPES, versionDownloadSigner, versionFile, type UploadedFile } from "./files";
-export { healthResponse } from "./health";
 export { customerPath, isLinkName } from "./links";
 export { log } from "./log";
 export { MCP_INSTRUCTIONS, mcpContext } from "./mcp";
 export { fillMessage } from "./messagefill";
 export { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageTemplate } from "./messages";
 export { createModel, deleteModel, getModel, listModels, updateModel, type Model } from "./models";
-export type { Outcome, Reason } from "./outcome";
+export type { Outcome, Reason } from "next-app-kit/outcome";
 export { OPEN_API, REST_OPS } from "./rest";
 export type { Runtime } from "./runtime";
 export { listVersions, type Version } from "./versions";

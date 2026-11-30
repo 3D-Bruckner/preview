@@ -7,7 +7,7 @@ import { addVersion, deleteVersion, downloadName, versionDownload, versionDownlo
 import { signedFor } from "next-app-kit/files";
 import { sendFeedback } from "./feedback";
 import { createModel, deleteModel, getModel } from "./models";
-import type { Outcome } from "./outcome";
+import type { Outcome } from "next-app-kit/outcome";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 import { listVersions } from "./versions";
 

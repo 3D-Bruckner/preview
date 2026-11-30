@@ -1,7 +1,7 @@
 // A version's print figures as every surface answers them: from its own 3MF when Bambu Studio sliced it (facts), else the slicing
 // service's answer (slice_jobs), with where the slicing stands while there is none.
 import { factsOf } from "./facts";
-import { invalid, notFound, ok, type Outcome } from "./outcome";
+import { invalid, notFound, ok, type Outcome } from "next-app-kit/outcome";
 import type { Runtime } from "./runtime";
 import type { FactsFigures } from "./threemf";
 import type { SliceJobRow, VersionRow } from "./db";

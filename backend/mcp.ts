@@ -3,6 +3,7 @@
 // descriptions; what only matters after it is in each result's `guidance`, built from what the call did, and written only here (REST
 // stays plain data). The shapes are shared with REST (shapes.ts). A domain refusal is the kit's `refuse`, its message the domain's
 // English one.
+import { refused } from "next-app-kit/outcome";
 import { defineTool, refuse, type McpContext, type Tool } from "next-app-kit/mcp";
 import { createApiToken, listApiTokens, revokeApiToken } from "next-app-kit/tokens";
 import * as z from "zod";
@@ -13,7 +14,6 @@ import { createFilament, deleteFilament, listFilaments, updateFilament, type Fil
 import { deleteVersion, versionDownload } from "./files";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
 import { createModel, deleteModel, listModels, updateModel } from "./models";
-import type { Outcome } from "./outcome";
 import type { Runtime } from "./runtime";
 import {
   customerInputSchema,
@@ -53,9 +53,6 @@ import {
 } from "./shapes";
 import { listVersions } from "./versions";
 import { resliceVersion } from "./figures";
-
-/** A domain refusal as the tool's refusal. */
-const refused = (o: Extract<Outcome<unknown>, { ok: false }>) => refuse(o.message);
 
 /** What a customer's link is now, as one line. */
 const customerLinkGuidance = (c: Customer): string[] => [

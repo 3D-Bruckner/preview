@@ -2,6 +2,9 @@
 // sign-in (the kit's, backend/accounts.ts), opened once per process. Tests open their own with openRuntime and a config of their own (or
 // testing/runtime.ts); the process's is runtime() in backend/index.ts, which the frontend calls with the sign-in mail's words
 // (app/_lib/runtime.ts).
+import { once } from "next-app-kit";
+import { smtpSender, type SendMail } from "next-app-kit/mail";
+import { mutation as inTransaction, type Outcome } from "next-app-kit/outcome";
 import { personOf, type Auth, type Person, type SignInSettings } from "next-app-kit/signin";
 import { restCaller, type RestCaller } from "next-app-kit/tokens";
 import type { Logger } from "pino";
@@ -9,8 +12,6 @@ import { openPreviewAuth, type MailWording } from "./accounts";
 import type { Config } from "./config";
 import { openStore, type Store } from "./db";
 import { log } from "./log";
-import { smtpSender, type SendMail } from "./mail";
-import type { Outcome } from "./outcome";
 
 export type Runtime = {
   config: Config;
@@ -31,22 +32,12 @@ export type Runtime = {
   apiCaller: (req: Request) => Promise<RestCaller | null>;
   /** Wakes the slicer's worker (backend/slicer.ts) when a version may need slicing; does nothing while no worker runs. */
   wakeSlicer: () => void;
-  /** Sends the app's own mail (mail.ts); tests catch it instead. */
+  /** Sends the app's own mail (next-app-kit/mail); tests catch it instead. */
   sendMail: SendMail;
 };
 
 export function openRuntime(config: Config, signIn: SignInSettings, mail: MailWording): Runtime {
-  let opened: Promise<Auth> | null = null;
-  const auth = (): Promise<Auth> => {
-    if (!opened) {
-      const p = openPreviewAuth(signIn, mail);
-      opened = p;
-      p.catch(() => {
-        if (opened === p) opened = null;
-      });
-    }
-    return opened;
-  };
+  const auth = once(() => openPreviewAuth(signIn, mail));
   return {
     config,
     store: openStore(config.dataDir),
@@ -58,24 +49,9 @@ export function openRuntime(config: Config, signIn: SignInSettings, mail: MailWo
     person: async (h) => personOf(h, await auth(), signIn.devUser),
     apiCaller: async (req) => restCaller(req, await auth(), signIn),
     wakeSlicer: () => {},
-    sendMail: smtpSender(config),
+    sendMail: smtpSender({ url: config.smtpUrl, from: config.smtpFrom }),
   };
 }
 
-class Refused {
-  constructor(readonly outcome: Outcome<never>) {}
-}
-
-/** Runs a domain mutation in one transaction: a refusal rolls back whatever `fn` wrote before refusing. */
-export function mutation<T>(rt: Runtime, fn: () => Outcome<T>): Outcome<T> {
-  try {
-    return rt.store.transaction(() => {
-      const o = fn();
-      if (!o.ok) throw new Refused(o);
-      return o;
-    });
-  } catch (e) {
-    if (e instanceof Refused) return e.outcome;
-    throw e;
-  }
-}
+/** Runs a domain mutation in one transaction (the kit's): a refusal rolls back whatever `fn` wrote before refusing. */
+export const mutation = <T>(rt: Runtime, fn: () => Outcome<T>): Outcome<T> => inTransaction(rt.store, fn);

@@ -7,7 +7,7 @@ import { FEEDBACK_LIMITS, listFeedback, markFeedbackSeen, sendFeedback, unseenFe
 import { createFilament, deleteFilament, updateFilament } from "./filaments";
 import { addVersion } from "./files";
 import { createModel, type Model } from "./models";
-import type { Outcome } from "./outcome";
+import type { Outcome } from "next-app-kit/outcome";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 
 let rt: TestRuntime;

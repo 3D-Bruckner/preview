@@ -2,7 +2,7 @@
 // and at start for every version stored without them or by an older reader (fillMissingFacts: the versions uploaded before facts existed).
 import { readFileSync } from "node:fs";
 import { versionFile } from "./files";
-import { invalid, notFound, ok, type Outcome } from "./outcome";
+import { invalid, notFound, ok, type Outcome } from "next-app-kit/outcome";
 import { mutation, type Runtime } from "./runtime";
 import { FactsError, READER, readFacts, type Facts } from "./threemf";
 
