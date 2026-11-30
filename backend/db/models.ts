@@ -13,6 +13,8 @@ export function modelQueries({ q, all, first, run }: Exec) {
       return all(query.orderBy("created_at", "desc").orderBy("id"));
     },
     setLastVersion: (id: string, number: number) => void run(q.updateTable("models").set({ last_version: number }).where("id", "=", id)),
+    /** Versions, drawings, slicing, views and feedback go by the foreign keys. */
+    deleteModel: (id: string) => void run(q.deleteFrom("models").where("id", "=", id)),
     updateModel: (id: string, set: { title?: string; description?: string | null; updated_at: string }): boolean =>
       run(q.updateTable("models").set(set).where("id", "=", id)) > 0,
   };

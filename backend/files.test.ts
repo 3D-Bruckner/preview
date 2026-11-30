@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createCustomer, customerByToken, deleteCustomer } from "./customers";
-import { addVersion, deleteVersion, downloadName, versionFile } from "./files";
+import { addVersion, deleteVersion, downloadName, versionDownload, versionDownloadSigner, versionFile } from "./files";
+import { signedFor } from "next-app-kit/files";
 import { sendFeedback } from "./feedback";
-import { createModel, getModel } from "./models";
+import { createModel, deleteModel, getModel } from "./models";
 import type { Outcome } from "./outcome";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 import { listVersions } from "./versions";
@@ -63,6 +64,51 @@ describe("deleteVersion", () => {
       rt.store.updateModel(modelId, { title: title!, updated_at: "2026-11-29T00:00:00.000Z" });
       expect(downloadName(rt, v.id)).toBe(name);
     }
+  });
+});
+
+describe("deleteModel", () => {
+  it("takes its versions, feedback and files, and leaves the customer, their link and their other models alone", async () => {
+    const add = (m: string) => addVersion(rt, m, { threemf: fixture("ramp.3mf"), preview: fixture("preview.png"), drawings: [fixture("preview.png")] });
+    const customerId = value(getModel(rt, modelId)).customerId;
+    const link = rt.store.customer(customerId)!.link_token!;
+    const gone = value(createModel(rt, { customerId, title: "Weg" }));
+    const v = value(await add(gone.id));
+    rt.store.putSliceJob(v.id, "2026-11-29T00:00:00.000Z");
+    rt.store.setVersionSeen(v.id, "2026-11-29T00:00:00.000Z");
+    value(await sendFeedback(rt, link, { modelId: gone.id, versionNumber: 1, comment: "Schön", wishes: [] }));
+    const kept = value(await add(modelId));
+    value(await sendFeedback(rt, link, { modelId, versionNumber: 1, comment: "Auch", wishes: [] }));
+    expect(value(deleteModel(rt, gone.id))).toEqual({ id: gone.id, customerId, versions: 1 });
+    expect(getModel(rt, gone.id)).toMatchObject({ ok: false, reason: "not_found" });
+    expect(rt.store.version(v.id)).toBeUndefined();
+    expect(rt.store.sliceJobIds()).not.toContain(v.id);
+    expect(rt.store.feedback({ versionIds: [v.id, kept.id] }).map((f) => f.version_id)).toEqual([kept.id]);
+    expect(readdirSync(filesDir())).toEqual([modelId]);
+    expect(customerByToken(rt, link)?.id).toBe(customerId);
+    expect(deleteModel(rt, gone.id)).toMatchObject({ ok: false, reason: "not_found" });
+  });
+
+  it("deletes a model without versions, and never anything for an id that is no model's", () => {
+    expect(deleteModel(rt, "..")).toMatchObject({ ok: false, reason: "not_found" });
+    expect(value(deleteModel(rt, modelId))).toMatchObject({ versions: 0 });
+  });
+});
+
+describe("versionDownload", () => {
+  it("signs a link to this version's 3MF that runs out", async () => {
+    const at = new Date("2026-11-30T10:00:00Z");
+    rt.clock = () => at;
+    const v = value(await addVersion(rt, modelId, { threemf: fixture("ramp.3mf"), preview: fixture("preview.png"), drawings: [] }));
+    const d = value(versionDownload(rt, v.id));
+    expect(d).toMatchObject({ filename: "Vase v1.3mf", size: readFileSync(fixture("ramp.3mf").path).length, expiresAt: "2026-11-30T10:10:00.000Z" });
+    const u = new URL(d.url);
+    expect(u.origin + u.pathname).toBe(`https://preview.example.com/api/versions/${v.id}/3mf`);
+    expect(signedFor(versionDownloadSigner(rt), v.id, u.searchParams)).toBe(true);
+    expect(signedFor(versionDownloadSigner(rt), "another", u.searchParams)).toBe(false);
+    rt.clock = () => new Date("2026-11-30T10:10:02Z");
+    expect(signedFor(versionDownloadSigner(rt), v.id, u.searchParams)).toBe(false);
+    expect(versionDownload(rt, "nope")).toMatchObject({ ok: false, reason: "not_found" });
   });
 });
 

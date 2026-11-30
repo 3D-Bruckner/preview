@@ -108,6 +108,10 @@ export const de: Copy = {
       download: "3MF herunterladen",
       downloadVersion: (n: number) => `3MF herunterladen (Version ${n})`,
       removeShort: "Löschen",
+      remove: "Modell löschen",
+      removeModelTitle: (title: string) => `${title} löschen?`,
+      removeModelConfirm: (versions: number, feedback: number) =>
+        `Das Modell${versions === 0 ? "" : versions === 1 ? ", seine Version mit allen Dateien" : `, seine ${versions} Versionen mit allen Dateien`}${feedback === 0 ? "" : feedback === 1 ? " und 1 Rückmeldung" : ` und ${feedback} Rückmeldungen`} ${versions + feedback === 0 ? "wird" : "werden"} endgültig gelöscht. Der Kunde und seine anderen Modelle bleiben.`,
       removeVersion: (n: number) => `Version ${n} löschen`,
       removeTitle: (n: number) => `Version ${n} löschen?`,
       removeConfirm: (n: number) =>

@@ -110,6 +110,10 @@ export const en = {
       download: "Download 3MF",
       downloadVersion: (n: number) => `Download 3MF (version ${n})`,
       removeShort: "Delete",
+      remove: "Delete model",
+      removeModelTitle: (title: string) => `Delete ${title}?`,
+      removeModelConfirm: (versions: number, feedback: number) =>
+        `The model${versions === 0 ? "" : versions === 1 ? ", its version with all files" : `, its ${versions} versions with all files`}${feedback === 0 ? "" : feedback === 1 ? " and 1 piece of feedback" : ` and ${feedback} pieces of feedback`} will be deleted for good. The customer and their other models stay.`,
       removeVersion: (n: number) => `Delete version ${n}`,
       removeTitle: (n: number) => `Delete version ${n}?`,
       removeConfirm: (n: number) =>

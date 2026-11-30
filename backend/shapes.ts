@@ -150,6 +150,21 @@ export function modelOf(rt: Runtime, m: Model): z.infer<typeof modelSchema> {
 }
 
 /** A version that was deleted. */
+export const deletedModelSchema = z.object({ id: ID, customer_id: ID, versions: z.number().int() });
+export const deletedModel = (m: { id: string; customerId: string; versions: number }): z.infer<typeof deletedModelSchema> => ({
+  id: m.id,
+  customer_id: m.customerId,
+  versions: m.versions,
+});
+
+export const downloadSchema = z.object({ url: z.string(), expires_at: z.string(), filename: z.string(), size: z.number().int() });
+export const downloadJson = (d: { url: string; expiresAt: string; filename: string; size: number }): z.infer<typeof downloadSchema> => ({
+  url: d.url,
+  expires_at: d.expiresAt,
+  filename: d.filename,
+  size: d.size,
+});
+
 export const deletedVersionSchema = z.object({ id: ID, model_id: ID, number: z.number().int() });
 export const deletedVersion = (v: { id: string; modelId: string; number: number }): z.infer<typeof deletedVersionSchema> => ({
   id: v.id,
