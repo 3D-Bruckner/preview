@@ -250,7 +250,6 @@ export const de: Copy = {
   },
   settings: {
     title: "Einstellungen",
-    signOut: "Abmelden",
     messages: {
       heading: "Nachrichtenvorlagen",
       intro: "Texte, die du auf der Seite eines Kunden auswählst und vor dem Senden noch anpassen kannst. {name} wird zum Vornamen, {link} zum Link.",

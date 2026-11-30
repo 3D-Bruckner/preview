@@ -26,7 +26,6 @@ export {
   Maximize as FullscreenIcon,
   RotateCcw as FitIcon,
   KeyRound as TokenIcon,
-  LogOut as SignOutIcon,
   Moon as DarkIcon,
   Palette as FilamentsIcon,
   Plus as AddIcon,

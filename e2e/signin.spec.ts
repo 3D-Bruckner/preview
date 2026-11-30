@@ -13,14 +13,14 @@ test.describe("a browser that asks for German", () => {
     await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
     await expect(page.getByLabel("E-Mail-Adresse")).toBeVisible();
     await expect(page.getByRole("button", { name: "Code zuschicken" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Passkey/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Mit Passkey anmelden" })).toBeVisible();
     await signIn(page);
     await expect(page.getByRole("heading", { name: "Kunden" })).toBeVisible();
   });
 
   test("signs out from the settings, and the app asks to sign in again", async ({ page }) => {
     await signIn(page, "/settings");
-    await page.getByRole("button", { name: "Abmelden" }).click();
+    await page.getByRole("button", { name: "Abmelden", exact: true }).click();
     await expect(page).toHaveURL(/\/signin/);
     await page.goto("/settings");
     expect(new URL(page.url()).pathname).toBe("/signin");

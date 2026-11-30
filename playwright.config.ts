@@ -47,7 +47,7 @@ export default defineConfig({
         PORT: String(PORT),
         PREVIEW_E2E: "1",
         PREVIEW_SECRET: "e2e-secret-".padEnd(48, "x"),
-        PREVIEW_ALLOWED_EMAILS: "owner@example.com",
+        PREVIEW_ALLOWED_EMAILS: "owner@example.com,second@example.com",
         // Sign-in by email is on, so the instance has a way in; the tests never send a mail.
         PREVIEW_SMTP_URL: "smtp://127.0.0.1:2525",
         PREVIEW_SMTP_FROM: "preview <noreply@example.com>",

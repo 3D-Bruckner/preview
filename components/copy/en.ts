@@ -253,7 +253,6 @@ export const en = {
   },
   settings: {
     title: "Settings",
-    signOut: "Sign out",
     messages: {
       heading: "Message templates",
       intro: "Texts you pick on a customer's page and can still change before sending. {name} becomes their first name, {link} the link.",

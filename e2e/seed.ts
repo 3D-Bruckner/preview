@@ -17,6 +17,8 @@ const env = {
   PUBLIC_URL: "http://localhost",
   PREVIEW_SECRET: "e2e-seed-".padEnd(48, "x"),
   PREVIEW_SMTP_URL: "smtp://127.0.0.1:2525",
+  // The server's: Better Auth, opened here for a test, ends the sessions of anyone not on the list.
+  PREVIEW_ALLOWED_EMAILS: "owner@example.com,second@example.com",
   DATA_DIR: process.env.E2E_DATA_DIR,
 };
 const mail = { texts: { en: { subject: () => "", body: () => "" } }, languageOf: () => "en" };
