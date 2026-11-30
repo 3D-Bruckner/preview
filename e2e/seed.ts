@@ -37,8 +37,8 @@ export const FIXTURE = (name: string) => ({ path: join(process.cwd(), "backend",
 
 export const customer = (name: string, language: Language = "de"): Customer => value(createCustomer(runtime(), { name, language }));
 
-export const model = (c: Customer, title: string, description?: string): Model =>
-  value(createModel(runtime(), { customerId: c.id, title, ...(description ? { description } : {}) }));
+export const model = (c: Customer, title: string, description?: string, category?: string): Model =>
+  value(createModel(runtime(), { customerId: c.id, title, ...(description ? { description } : {}), ...(category ? { category } : {}) }));
 
 export async function version(m: Model, input: { threemf?: string; note?: string; drawings?: string[] } = {}): Promise<Version> {
   return value(

@@ -20,6 +20,10 @@ export interface ModelsTable {
   description: string | null;
   created_at: string;
   updated_at: string;
+  /** What its customer's page groups it under; null: none. */
+  category: string | null;
+  /** Its place among its customer's models, the lowest first. */
+  position: number;
   /** The highest version number it ever had; 0 before the first. */
   last_version: number;
 }

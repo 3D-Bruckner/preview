@@ -64,6 +64,13 @@ export const en = {
       modelTitle: "Title",
       modelDescription: "Description",
       modelDescriptionHint: "The customer sees it under the title.",
+      category: "Category",
+      categoryHint: "Optional. The customer can filter by it, for example Kitchen.",
+      order: "Change order",
+      orderHint: "Drag a model to its place, or move it with the arrows. The customer sees this order.",
+      moveUp: (title: string) => `Move ${title} up`,
+      moveDown: (title: string) => `Move ${title} down`,
+      moved: (title: string, n: number, of: number) => `${title}: place ${n} of ${of}`,
       createModel: "Create model",
       noVersion: "No version yet",
       version: (n: number) => `Version ${n}`,
@@ -308,6 +315,14 @@ export const en = {
       revokeConfirm: (name: string) => `Revoke the token “${name}”? Whatever uses it is refused from then on.`,
       revokeShort: "Revoke",
     },
+  },
+  // The category chips and the order over a list of models.
+  filter: {
+    categories: "Categories",
+    all: "All",
+    other: "Other",
+    sort: "Order",
+    sorts: { own: "Recommended", new: "Newest first", name: "By name" },
   },
   customer: {
     title: (name: string) => `Models for ${name}`,

@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
+import { CategoryField } from "@/components/CategoryField";
 import { useCopy } from "@/components/CopyProvider";
 import { ConfirmDialog, Dialog } from "@/components/Dialog";
 import { CopyIcon, DeleteIcon, EditIcon } from "@/components/icons";
@@ -7,9 +8,19 @@ import { Notice } from "@/components/Notice";
 import { ui } from "@/components/ui";
 import { removeModel, saveModel, type Result } from "../../actions";
 
-// The pencil by the model's title: the title and the description the customer sees under it, in a dialog that closes once saved. From it
+// The pencil by the model's title: the title, the description the customer sees under it and the category, in a dialog that closes once saved. From it
 // the model is deleted too, after a question that says what goes with it.
-export function EditModel({ model, versions, feedback }: { model: { id: string; title: string; description: string }; versions: number; feedback: number }) {
+export function EditModel({
+  model,
+  categories,
+  versions,
+  feedback,
+}: {
+  model: { id: string; title: string; description: string; category: string };
+  categories: string[];
+  versions: number;
+  feedback: number;
+}) {
   const t = useCopy();
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -37,6 +48,7 @@ export function EditModel({ model, versions, feedback }: { model: { id: string; 
             <textarea name="description" rows={3} maxLength={4000} defaultValue={model.description} className={ui.input} />
             <span className={ui.hint}>{t.admin.customer.modelDescriptionHint}</span>
           </label>
+          <CategoryField categories={categories} value={model.category} />
           <div className="flex flex-wrap justify-end gap-3 pt-2">
             <button
               type="button"

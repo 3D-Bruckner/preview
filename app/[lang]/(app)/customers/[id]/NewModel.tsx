@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import { CategoryField } from "@/components/CategoryField";
 import { useCopy } from "@/components/CopyProvider";
 import { AddIcon } from "@/components/icons";
 import { Notice } from "@/components/Notice";
@@ -11,7 +12,7 @@ import { addModel, type Result } from "../../actions";
 // A new model with its first version in one form: the 3MF (its name proposes the title), an own picture if wanted, the title and the
 // description the customer sees. Saving creates the model, uploads the version and opens the model; when the upload fails the model is
 // there and its page takes the upload again. Needs JavaScript, as the upload does.
-export function NewModel({ customerId }: { customerId: string }) {
+export function NewModel({ customerId, categories }: { customerId: string; categories: string[] }) {
   const t = useCopy().admin;
   const router = useRouter();
   const title = useRef<HTMLInputElement>(null);
@@ -61,6 +62,7 @@ export function NewModel({ customerId }: { customerId: string }) {
             <textarea name="description" rows={3} maxLength={4000} className={ui.input} />
             <span className={ui.hint}>{t.customer.modelDescriptionHint}</span>
           </label>
+          <CategoryField categories={categories} />
           <button type="submit" disabled={busy} className={ui.button}>
             <AddIcon aria-hidden="true" className={ui.iconSize} />
             {busy ? t.customer.creating : t.customer.createModel}

@@ -1,16 +1,28 @@
 // Models: what a customer is shown; each has numbered versions (versions.ts).
 import { randomUUID } from "node:crypto";
 import { removeModelFiles } from "./files";
+import type { ModelRow } from "./db";
 import { invalid, notFound, ok, type Outcome } from "next-app-kit/outcome";
 import { mutation, type Runtime } from "./runtime";
 
-export type Model = { id: string; customerId: string; title: string; description: string | null; createdAt: string; updatedAt: string };
+export type Model = {
+  id: string;
+  customerId: string;
+  title: string;
+  description: string | null;
+  category: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
 
-const model = (row: { id: string; customer_id: string; title: string; description: string | null; created_at: string; updated_at: string }): Model => ({
+export const CATEGORY_MAX = 40;
+
+const model = (row: Omit<ModelRow, "position" | "last_version">): Model => ({
   id: row.id,
   customerId: row.customer_id,
   title: row.title,
   description: row.description,
+  category: row.category,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -20,17 +32,35 @@ function checkTitle(title: string): Outcome<string> {
   return t === "" ? invalid("title: a model needs a title") : ok(t);
 }
 
-export function createModel(rt: Runtime, input: { customerId: string; title: string; description?: string }): Outcome<Model> {
+/** A category as stored: one line; an empty one is none. */
+function checkCategory(category: string | undefined): Outcome<string | null> {
+  const c = category?.trim().replace(/\s+/g, " ") ?? "";
+  return c.length > CATEGORY_MAX ? invalid(`category: at most ${CATEGORY_MAX} characters`) : ok(c || null);
+}
+
+/** The category in the spelling another model of the customer has, so "küche" and "Küche" stay one. */
+function spelled(models: ModelRow[], category: string | null): string | null {
+  const key = category?.toLocaleLowerCase();
+  return models.find((m) => m.category !== null && m.category.toLocaleLowerCase() === key)?.category ?? category;
+}
+
+/** A new model, the first of its customer's. */
+export function createModel(rt: Runtime, input: { customerId: string; title: string; description?: string; category?: string }): Outcome<Model> {
   const title = checkTitle(input.title);
   if (!title.ok) return title;
+  const category = checkCategory(input.category);
+  if (!category.ok) return category;
   return mutation(rt, () => {
     if (!rt.store.customer(input.customerId)) return notFound(`No customer ${input.customerId}.`);
+    const others = rt.store.models(input.customerId);
     const now = rt.clock().toISOString();
     const row = {
       id: randomUUID(),
       customer_id: input.customerId,
       title: title.value,
       description: input.description?.trim() || null,
+      category: spelled(others, category.value),
+      position: (others[0]?.position ?? 1) - 1,
       created_at: now,
       updated_at: now,
     };
@@ -39,15 +69,22 @@ export function createModel(rt: Runtime, input: { customerId: string; title: str
   });
 }
 
-export function updateModel(rt: Runtime, id: string, input: { title?: string; description?: string }): Outcome<Model> {
-  const set: { title?: string; description?: string | null; updated_at: string } = { updated_at: rt.clock().toISOString() };
+export function updateModel(rt: Runtime, id: string, input: { title?: string; description?: string; category?: string }): Outcome<Model> {
+  const set: { title?: string; description?: string | null; category?: string | null; updated_at: string } = { updated_at: rt.clock().toISOString() };
   if (input.title !== undefined) {
     const title = checkTitle(input.title);
     if (!title.ok) return title;
     set.title = title.value;
   }
   if (input.description !== undefined) set.description = input.description.trim() || null;
+  const category = checkCategory(input.category);
+  if (!category.ok) return category;
   return mutation(rt, () => {
+    const row = rt.store.model(id);
+    if (row && input.category !== undefined) {
+      const others = rt.store.models(row.customer_id).filter((m) => m.id !== id);
+      set.category = spelled(others, category.value);
+    }
     if (!rt.store.updateModel(id, set)) return notFound(`No model ${id}.`);
     return ok(model(rt.store.model(id)!));
   });
@@ -68,7 +105,21 @@ export function deleteModel(rt: Runtime, id: string): Outcome<{ id: string; cust
   return out;
 }
 
-/** Every model, newest first, or one customer's. */
+/** Puts the given models of a customer first, in the given order; the rest follow as they were. Answers all of them in their new order. */
+export function orderModels(rt: Runtime, customerId: string, ids: string[]): Outcome<Model[]> {
+  return mutation(rt, () => {
+    if (!rt.store.customer(customerId)) return notFound(`No customer ${customerId}.`);
+    const rows = rt.store.models(customerId);
+    if (new Set(ids).size !== ids.length) return invalid("ids: a model is named twice");
+    const unknown = ids.find((id) => !rows.some((r) => r.id === id));
+    if (unknown !== undefined) return notFound(`The customer has no model ${unknown}.`);
+    const rest = rows.filter((r) => !ids.includes(r.id)).map((r) => r.id);
+    [...ids, ...rest].forEach((id, i) => rt.store.setModelPosition(id, i + 1));
+    return ok(rt.store.models(customerId).map(model));
+  });
+}
+
+/** Every model, newest first, or one customer's, in the operator's order. */
 export function listModels(rt: Runtime, filter: { customerId?: string }): Model[] {
   return rt.store.models(filter.customerId).map(model);
 }

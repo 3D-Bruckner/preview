@@ -17,6 +17,7 @@ import {
   deleteMessageTemplate,
   deleteModel,
   deleteVersion,
+  orderModels,
   renewLink,
   resliceVersion,
   updateMessageTemplate,
@@ -130,7 +131,12 @@ export async function revokeCustomerLink(id: string): Promise<Result> {
 export async function addModel(fd: FormData): Promise<Result> {
   const t = await words();
   if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
-  const out = createModel(runtime(), { customerId: field(fd, "customerId"), title: field(fd, "title"), description: field(fd, "description") });
+  const out = createModel(runtime(), {
+    customerId: field(fd, "customerId"),
+    title: field(fd, "title"),
+    description: field(fd, "description"),
+    category: field(fd, "category"),
+  });
   if (!out.ok) return refused(t, out, t.admin.refused.title);
   return { ok: true, id: out.value.id };
 }
@@ -138,10 +144,20 @@ export async function addModel(fd: FormData): Promise<Result> {
 export async function saveModel(_prev: Result | null, fd: FormData): Promise<Result> {
   const t = await words();
   if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
-  const out = updateModel(runtime(), field(fd, "id"), { title: field(fd, "title"), description: field(fd, "description") });
+  const out = updateModel(runtime(), field(fd, "id"), { title: field(fd, "title"), description: field(fd, "description"), category: field(fd, "category") });
   if (!out.ok) return refused(t, out, t.admin.refused.title);
   refresh();
   return { ok: true, message: t.admin.customer.saved };
+}
+
+/** The customer's models in the order the dialog left them (ModelOrder). */
+export async function saveModelOrder(customerId: string, ids: string[]): Promise<Result> {
+  const t = await words();
+  if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
+  const out = orderModels(runtime(), customerId, ids);
+  if (!out.ok) return refused(t, out, t.admin.refused.other);
+  refresh();
+  return { ok: true };
 }
 
 /** Deletes a model for good and goes back to its customer; only a refusal comes back. */

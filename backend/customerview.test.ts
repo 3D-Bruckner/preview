@@ -52,6 +52,7 @@ describe("customerView", () => {
         id: ramp.id,
         title: "Ramp",
         description: "For the step",
+        category: null,
         latest: { number: 2, createdAt: v2.createdAt, note: "2 cm wider", previewUrl: `${files(a.link!, v2.id)}/preview.png`, parts: 1 },
       },
     ]);

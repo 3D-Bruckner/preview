@@ -24,7 +24,7 @@ import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
 import { deleteVersion, versionDownload } from "./files";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
-import { createModel, deleteModel, listModels, updateModel } from "./models";
+import { createModel, deleteModel, listModels, orderModels, updateModel } from "./models";
 import type { Runtime } from "./runtime";
 import {
   customerInputSchema,
@@ -52,6 +52,7 @@ import {
   filamentSchema,
   sliceSchema,
   modelInputSchema,
+  modelOrderSchema,
   modelOf,
   modelPatchSchema,
   modelSchema,
@@ -203,7 +204,7 @@ export const REST_OPS: Op<Runtime>[] = [
     path: "/models",
     operationId: "listModels",
     tool: "list_models",
-    summary: "List models, newest first, all or one customer's (?customer=<id>)",
+    summary: "List models: all, newest first, or one customer's (?customer=<id>), in the order their page shows",
     tag: "Models",
     query: z.object({ customer: z.string().min(1).optional().describe("Only this customer's models.") }),
     ok: { status: 200, description: "The models", schema: z.object({ models: z.array(modelSchema) }) },
@@ -223,20 +224,36 @@ export const REST_OPS: Op<Runtime>[] = [
     body: modelInputSchema,
     ok: { status: 201, description: "The new model", schema: modelSchema },
     errors: [400, 401, 403, 404],
-    handle: ({ ctx, body }) => answer(createModel(ctx, body as { customerId: string; title: string; description?: string }), 201, (m) => modelOf(ctx, m)),
+    handle: ({ ctx, body }) =>
+      answer(createModel(ctx, body as { customerId: string; title: string; description?: string; category?: string }), 201, (m) => modelOf(ctx, m)),
   },
   {
     method: "PATCH",
     path: "/models/{id}",
     operationId: "updateModel",
     tool: "update_model",
-    summary: "Change a model's title or description; only what is given changes",
+    summary: "Change a model's title, description or category; only what is given changes",
     tag: "Models",
     params: MODEL_ID,
     body: modelPatchSchema,
     ok: { status: 200, description: "The model", schema: modelSchema },
     errors: [400, 401, 403, 404],
-    handle: ({ ctx, params, body }) => answer(updateModel(ctx, params.id!, body as { title?: string; description?: string }), 200, (m) => modelOf(ctx, m)),
+    handle: ({ ctx, params, body }) =>
+      answer(updateModel(ctx, params.id!, body as { title?: string; description?: string; category?: string }), 200, (m) => modelOf(ctx, m)),
+  },
+  {
+    method: "PUT",
+    path: "/customers/{id}/models/order",
+    operationId: "orderModels",
+    tool: "order_models",
+    summary: "Put a customer's models in the order their page shows; those left out follow as they were",
+    tag: "Models",
+    params: CUSTOMER_ID,
+    body: modelOrderSchema,
+    ok: { status: 200, description: "The customer's models in their new order", schema: z.object({ models: z.array(modelSchema) }) },
+    errors: [400, 401, 403, 404],
+    handle: ({ ctx, params, body }) =>
+      answer(orderModels(ctx, params.id!, (body as { ids: string[] }).ids), 200, (list) => ({ models: list.map((m) => modelOf(ctx, m)) })),
   },
   {
     method: "DELETE",
