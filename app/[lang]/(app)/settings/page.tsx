@@ -4,7 +4,6 @@ import { listFilaments, listMessageTemplates } from "@/backend";
 import { requirePerson } from "@/app/_lib/signin";
 import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
-import { formatDay, formatWhen } from "@/components/format";
 import { ui } from "@/components/ui";
 import { Filaments } from "./Filaments";
 import { Messages } from "./Messages";
@@ -37,15 +36,7 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/settin
             position: f.position,
           }))}
         />
-        <Tokens
-          tokens={tokens.map((k) => ({
-            id: k.id,
-            name: k.name,
-            scope: k.scope,
-            lastUsed: k.last_used_at ? formatWhen(lang, k.last_used_at) : null,
-            expires: k.expires_at ? formatDay(lang, k.expires_at) : null,
-          }))}
-        />
+        <Tokens tokens={tokens} endpoint={`${runtime().config.publicUrl}/api/v1`} lang={lang} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone} />
       </div>
       <div id="messages" className="scroll-mt-4">
         <Messages messages={listMessageTemplates(runtime()).map(({ id, name, subject, text }) => ({ id, name, subject, text }))} />
