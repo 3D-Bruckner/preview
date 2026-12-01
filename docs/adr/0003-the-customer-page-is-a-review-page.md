@@ -20,7 +20,7 @@ v0.1 showed the models and nothing else: not what printing takes, and every answ
 
 ## Decision Outcome
 
-Chosen by Marcel:
+Marcel chose the review page without a price, the mixed figures, the feedback in preview, and parts over plates. The last two points were the design's own calls.
 
 - **A review page, not an order:** no price, no confirmation, no checkout. Feedback is one message to the operator; there are no replies or threads, and preview collects no customer email address.
 - **Figures are mixed.** A sliced Bambu project's own figures come from the operator's profiles; a service alone would ignore what the file knows. Files without figures go to the slicing service, if one is set.
@@ -34,4 +34,3 @@ Chosen by Marcel:
 
 - Good, because what a customer wants changed stands next to the version it is about, and Claude can read it.
 - Bad, because a customer sees an unfinished version as soon as it is uploaded.
-- Bad, because a file sliced by the service shows its figures, which may differ from the operator's own profiles.
