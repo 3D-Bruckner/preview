@@ -8,6 +8,7 @@ import { copyFor } from "@/components/copy";
 import { formatDay } from "@/components/format";
 import { CrumbIcon, OpenIcon } from "@/components/icons";
 import { Card } from "@/components/Card";
+import { Drawings } from "@/components/Drawings";
 import { ModelReview } from "@/components/ModelReview";
 import { Feedback } from "./Feedback";
 import { ui } from "@/components/ui";
@@ -104,21 +105,7 @@ export default async function CustomerModelPage({ params, searchParams }: Props)
         below={
           shown.drawings.length > 0 && (
             <Card id="drawings" title={t.drawings} aside={shown.drawings.length}>
-              <ul className="grid grid-cols-2 gap-3 p-4 md:grid-cols-3">
-                {/* Shown with <img> only, never inlined into the page: a stored SVG may carry script. */}
-                {shown.drawings.map((d, i) => (
-                  <li key={d.url} className={d.kind === "pdf" ? "col-span-full" : ""}>
-                    {d.kind === "pdf" ? (
-                      <a href={d.url} target="_blank" rel="noopener" className="text-sm underline">
-                        {t.pdf(i + 1)}
-                      </a>
-                    ) : (
-                      // eslint-disable-next-line @next/next/no-img-element -- the customer's own file route, private; an SVG must stay an <img>
-                      <img src={d.url} alt={t.drawing(i + 1)} loading="lazy" className="w-full rounded-md border border-border bg-white" />
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <Drawings drawings={shown.drawings} />
             </Card>
           )
         }

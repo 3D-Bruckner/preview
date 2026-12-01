@@ -423,6 +423,13 @@ export const de: Copy = {
     drawings: "Zeichnungen",
     drawing: (n: number) => `Zeichnung ${n}`,
     pdf: (n: number) => `Zeichnung ${n} (PDF)`,
+    lightbox: {
+      open: (n: number) => `Zeichnung ${n} groß ansehen`,
+      close: "Schließen",
+      previous: "Vorige Zeichnung",
+      next: "Nächste Zeichnung",
+      position: (n: number, of: number) => `Zeichnung ${n} von ${of}`,
+    },
   },
   footer: {
     label: "Rechtliches",

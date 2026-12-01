@@ -426,6 +426,13 @@ export const en = {
     drawings: "Drawings",
     drawing: (n: number) => `Drawing ${n}`,
     pdf: (n: number) => `Drawing ${n} (PDF)`,
+    lightbox: {
+      open: (n: number) => `Enlarge drawing ${n}`,
+      close: "Close",
+      previous: "Previous drawing",
+      next: "Next drawing",
+      position: (n: number, of: number) => `Drawing ${n} of ${of}`,
+    },
   },
   footer: {
     label: "Legal",
