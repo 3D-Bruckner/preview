@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { customerPath, getCustomer, getModel, listFeedback, listVersions, markFeedbackSeen } from "@/backend";
+import { customerPath, getCustomer, getModel, listFeedback, listModels, listVersions, markFeedbackSeen } from "@/backend";
 import { requirePerson } from "@/app/_lib/signin";
 import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
 import { formatGrams, formatSeen, hoursMinutes } from "@/components/format";
 import { CrumbIcon, DownloadIcon, OpenLinkIcon, ShownIcon } from "@/components/icons";
+import { categoriesOf } from "@/components/modelfilter";
 import { ui } from "@/components/ui";
 import { DeleteVersion } from "./DeleteVersion";
 import { CopyModelLink, EditModel } from "./ModelDetails";
@@ -63,7 +64,12 @@ export default async function ModelAdminPage({ params, searchParams }: PageProps
         <div className="min-w-0">
           <div className="flex items-center gap-3">
             <h1 className={`${ui.h1} break-words md:text-[2.25rem]`}>{m.title}</h1>
-            <EditModel model={{ id: m.id, title: m.title, description: m.description ?? "" }} versions={versions.value.length} feedback={feedback.length} />
+            <EditModel
+              model={{ id: m.id, title: m.title, description: m.description ?? "", category: m.category ?? "" }}
+              categories={categoriesOf(listModels(rt, { customerId: c.id })).flatMap((x) => x.category ?? [])}
+              versions={versions.value.length}
+              feedback={feedback.length}
+            />
           </div>
           {m.description && <p className="mt-2 max-w-[42rem] text-muted">{m.description}</p>}
         </div>

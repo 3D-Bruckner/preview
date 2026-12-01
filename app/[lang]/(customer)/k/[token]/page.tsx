@@ -7,6 +7,8 @@ import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
 import { formatDay, isRecent } from "@/components/format";
 import { ChangedIcon, ModelsIcon } from "@/components/icons";
+import { ModelFilterBar } from "@/components/ModelFilterBar";
+import { inCategory, readFilter, sorted } from "@/components/modelfilter";
 import { ui } from "@/components/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/k/[token]">): Promise<Metadata> {
@@ -18,8 +20,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/k/[token]"
 // A customer's page, opened by their link: their models as cards, each with the preview picture of its newest version (the 3MF loads only
 // on a model's page), "new version" for a week after an upload, and the newest note. A token that opens nothing is the same 404 as any
 // missing page. Opening it records that the customer looked (not for someone signed in); the cards don't prefetch, which would count as
-// looking at a model.
-export default async function CustomerPage({ params }: PageProps<"/[lang]/k/[token]">) {
+// looking at a model. ?category= and ?sort= pick which models show, and in which order (ModelFilterBar).
+export default async function CustomerPage({ params, searchParams }: PageProps<"/[lang]/k/[token]">) {
   const { lang, token } = await params;
   const rt = runtime();
   const view = customerView(rt, token);
@@ -27,6 +29,9 @@ export default async function CustomerPage({ params }: PageProps<"/[lang]/k/[tok
   // The customer opened their link; a look by someone signed in to the web app is not theirs.
   if (!(await rt.person(await headers()))) recordView(rt, token);
   const t = copyFor(lang).customer;
+  const all = view.models.map((m) => ({ ...m, createdAt: m.latest.createdAt }));
+  const filter = readFilter(await searchParams, all);
+  const shown = sorted(inCategory(all, filter.category), filter.sort, lang);
   const now = new Date();
   const newest = view.models
     .map((m) => m.latest.createdAt)
@@ -56,8 +61,9 @@ export default async function CustomerPage({ params }: PageProps<"/[lang]/k/[tok
               </li>
             )}
           </ul>
-          <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {view.models.map((m) => (
+          <ModelFilterBar lang={lang} path={customerPath(token)} list={all} filter={filter} sorts className="mt-6" />
+          <ul className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map((m) => (
               <li key={m.id}>
                 <Link
                   href={`${customerPath(token)}/${m.id}`}
@@ -67,6 +73,7 @@ export default async function CustomerPage({ params }: PageProps<"/[lang]/k/[tok
                   {/* eslint-disable-next-line @next/next/no-img-element -- the customer's own file route, private */}
                   <img src={m.latest.previewUrl} alt="" loading="lazy" className="aspect-[4/3] w-full border-b border-border bg-picture object-contain" />
                   <span className="block px-4 pt-3.5 pb-4">
+                    {m.category && <span className="block text-sm text-muted break-words">{m.category}</span>}
                     <span className="flex items-baseline justify-between gap-3">
                       <span className="text-[1.0625rem] font-semibold tracking-tight">{m.title}</span>
                       {isRecent(m.latest.createdAt, now) && (

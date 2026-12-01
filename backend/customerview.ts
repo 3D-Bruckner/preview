@@ -12,11 +12,12 @@ import type { Runtime } from "./runtime";
 
 export type CustomerView = {
   customer: { name: string };
-  /** The customer's models that have a version, newest first; a model with none has nothing to show yet. */
+  /** The customer's models that have a version, in the operator's order; a model with none has nothing to show yet. */
   models: {
     id: string;
     title: string;
     description: string | null;
+    category: string | null;
     /** `parts`: how many its 3MF has; null until its facts are read. */
     latest: { number: number; createdAt: string; note: string | null; previewUrl: string; parts: number | null };
   }[];
@@ -105,6 +106,7 @@ export function customerView(rt: Runtime, token: string): CustomerView | null {
       id: m.id,
       title: m.title,
       description: m.description,
+      category: m.category,
       latest: {
         number: latest.number,
         createdAt: latest.created_at,

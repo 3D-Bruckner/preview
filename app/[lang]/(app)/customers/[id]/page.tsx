@@ -8,10 +8,13 @@ import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
 import { formatSeen } from "@/components/format";
 import { CrumbIcon } from "@/components/icons";
+import { ModelFilterBar } from "@/components/ModelFilterBar";
+import { categoriesOf, inCategory, readFilter } from "@/components/modelfilter";
 import { CustomerList } from "../../CustomerList";
 import { listedCustomers, split } from "../../listed";
 import { EditCustomer } from "./CustomerDetails";
 import { LinkPanel } from "./LinkPanel";
+import { ModelOrder } from "./ModelOrder";
 import { NewModel } from "./NewModel";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/customers/[id]">): Promise<Metadata> {
@@ -25,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/customers/
 // One customer, beside the customer list on a desktop (alone on a phone): one card with their name and note (the pencil edits them), their
 // link (copy, open, renew, revoke; send by WhatsApp or mail; when they last looked), their models (each with its newest version, when the
 // customer last viewed it and its feedback) and a new model with its first 3MF.
-export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/customers/[id]">) {
+export default async function CustomerAdminPage({ params, searchParams }: PageProps<"/[lang]/customers/[id]">) {
   const { lang, id } = await params;
   await requirePerson(`/customers/${id}`);
   const rt = runtime();
@@ -34,7 +37,10 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
   const c = customer.value;
   const t = copyFor(lang).admin.customer;
   const feedback = listFeedback(rt, { customerId: id });
-  const models = listModels(rt, { customerId: id }).map((m) => {
+  const all = listModels(rt, { customerId: id });
+  const filter = readFilter(await searchParams, all);
+  const categories = categoriesOf(all).flatMap((x) => x.category ?? []);
+  const models = inCategory(all, filter.category).map((m) => {
     const versions = listVersions(rt, m.id);
     const newest = versions.ok ? versions.value[0] : undefined;
     const own = feedback.filter((f) => f.modelId === m.id);
@@ -64,7 +70,7 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
             <h1 className="font-display text-2xl font-bold tracking-tight break-words md:text-[1.75rem]">{c.name}</h1>
             {c.note && <p className="mt-1 text-muted">{c.note}</p>}
           </div>
-          <EditCustomer models={models.length} customer={{ id: c.id, name: c.name, note: c.note ?? "", language: c.language }} />
+          <EditCustomer models={all.length} customer={{ id: c.id, name: c.name, note: c.note ?? "", language: c.language }} />
         </header>
         <LinkPanel
           customerId={c.id}
@@ -76,10 +82,14 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
           seen={c.lastSeenAt ? t.seen(first, formatSeen(lang, c.lastSeenAt)) : t.neverSeen(first)}
         />
         <section aria-labelledby="models" className="border-t border-border">
-          <h2 id="models" className="flex items-baseline gap-2 px-4 pt-4 text-sm font-semibold md:px-5">
-            {t.models} <span className="font-normal text-muted tabular">{models.length}</span>
-          </h2>
-          {models.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 md:px-5">
+            <h2 id="models" className="flex items-baseline gap-2 text-sm font-semibold">
+              {t.models} <span className="font-normal text-muted tabular">{all.length}</span>
+            </h2>
+            {all.length > 1 && <ModelOrder customerId={c.id} models={all.map((m) => ({ id: m.id, title: m.title, category: m.category }))} />}
+          </div>
+          <ModelFilterBar lang={lang} path={`/customers/${c.id}`} list={all} filter={filter} className="px-4 pt-3 md:px-5" />
+          {all.length === 0 ? (
             <p className="px-4 py-3 text-muted md:px-5">{t.noModels}</p>
           ) : (
             <ul className="mt-2 divide-y divide-border border-t border-border">
@@ -91,13 +101,14 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
                       <span className="block text-sm text-muted">
                         {newest
                           ? [
+                              model.category,
                               `${t.version(newest.number)} · ${formatSeen(lang, newest.createdAt)}`,
                               newest.parts !== null ? copyFor(lang).customer.partCount(newest.parts) : null,
                               seen ? t.modelSeen(formatSeen(lang, seen)) : t.modelNotSeen,
                             ]
                               .filter(Boolean)
                               .join(" · ")
-                          : t.noVersion}
+                          : [model.category, t.noVersion].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                     {count > 0 && (
@@ -113,7 +124,7 @@ export default async function CustomerAdminPage({ params }: PageProps<"/[lang]/c
             </ul>
           )}
         </section>
-        <NewModel customerId={c.id} />
+        <NewModel customerId={c.id} categories={categories} />
       </article>
     </div>
   );

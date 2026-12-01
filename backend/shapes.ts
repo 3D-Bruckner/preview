@@ -6,7 +6,7 @@ import type { Feedback } from "./feedback";
 import { FILAMENT_MATERIAL_MAX, FILAMENT_NAME_MAX, type Filament } from "./filaments";
 import { customerPath } from "./links";
 import { MESSAGE_NAME_MAX, MESSAGE_SUBJECT_MAX, MESSAGE_TEXT_MAX, type MessageTemplate } from "./messages";
-import type { Model } from "./models";
+import { CATEGORY_MAX, type Model } from "./models";
 import type { Runtime } from "./runtime";
 import type { Version } from "./versions";
 
@@ -62,15 +62,25 @@ export const modelInputSchema = z.object({
   customerId: ID.describe("The customer the model is for (list_customers)."),
   title: z.string().trim().min(1).max(160).describe("What the customer sees as the model's name."),
   description: z.string().max(4000).optional().describe("A line or two the customer sees under the title."),
+  category: z
+    .string()
+    .max(CATEGORY_MAX)
+    .optional()
+    .describe("What the customer's page groups it under, e.g. Küche; use one the customer's models already have (list_models) where it fits."),
 });
 
 export const modelPatchSchema = modelInputSchema.omit({ customerId: true }).partial();
+
+export const modelOrderSchema = z.object({
+  ids: z.array(ID).min(1).max(1000).describe("Models of the customer (list_models), in the order wanted; those left out follow as they were."),
+});
 
 export const modelSchema = z.object({
   id: ID,
   customer_id: ID,
   title: z.string(),
   description: z.string().nullable(),
+  category: z.string().nullable().describe("What the customer's page groups it under; null: none."),
   link_url: z.string().nullable().describe("The link that opens this model for its customer; null when the customer's link is revoked."),
   admin_url: z.string().describe("The model's page in the web app, for the person who runs preview."),
   created_at: z.string(),
@@ -122,6 +132,7 @@ export const modelJson = (base: string, m: Model, customer: Customer): z.infer<t
   customer_id: m.customerId,
   title: m.title,
   description: m.description,
+  category: m.category,
   link_url: customer.link ? `${base}${customerPath(customer.link)}/${m.id}` : null,
   admin_url: `${base}/models/${m.id}`,
   created_at: m.createdAt,

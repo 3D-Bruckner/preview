@@ -456,7 +456,7 @@
     "/models": {
       "get": {
         "operationId": "listModels",
-        "summary": "List models, newest first, all or one customer's (?customer=<id>)",
+        "summary": "List models: all, newest first, or one customer's (?customer=<id>), in the order their page shows",
         "description": "The REST counterpart of the MCP tool `list_models`.",
         "tags": ["Models"],
         "security": [{ "bearer": [] }],
@@ -486,6 +486,7 @@
                           "customer_id": { "type": "string", "minLength": 1 },
                           "title": { "type": "string" },
                           "description": { "type": ["string", "null"] },
+                          "category": { "description": "What the customer's page groups it under; null: none.", "type": ["string", "null"] },
                           "link_url": {
                             "description": "The link that opens this model for its customer; null when the customer's link is revoked.",
                             "type": ["string", "null"]
@@ -494,7 +495,7 @@
                           "created_at": { "type": "string" },
                           "updated_at": { "type": "string" }
                         },
-                        "required": ["id", "customer_id", "title", "description", "link_url", "admin_url", "created_at", "updated_at"],
+                        "required": ["id", "customer_id", "title", "description", "category", "link_url", "admin_url", "created_at", "updated_at"],
                         "additionalProperties": false
                       }
                     }
@@ -526,7 +527,12 @@
                 "properties": {
                   "customerId": { "type": "string", "minLength": 1, "description": "The customer the model is for (list_customers)." },
                   "title": { "type": "string", "minLength": 1, "maxLength": 160, "description": "What the customer sees as the model's name." },
-                  "description": { "description": "A line or two the customer sees under the title.", "type": "string", "maxLength": 4000 }
+                  "description": { "description": "A line or two the customer sees under the title.", "type": "string", "maxLength": 4000 },
+                  "category": {
+                    "description": "What the customer's page groups it under, e.g. Küche; use one the customer's models already have (list_models) where it fits.",
+                    "type": "string",
+                    "maxLength": 40
+                  }
                 },
                 "required": ["customerId", "title"]
               }
@@ -545,6 +551,7 @@
                     "customer_id": { "type": "string", "minLength": 1 },
                     "title": { "type": "string" },
                     "description": { "type": ["string", "null"] },
+                    "category": { "description": "What the customer's page groups it under; null: none.", "type": ["string", "null"] },
                     "link_url": {
                       "description": "The link that opens this model for its customer; null when the customer's link is revoked.",
                       "type": ["string", "null"]
@@ -553,7 +560,7 @@
                     "created_at": { "type": "string" },
                     "updated_at": { "type": "string" }
                   },
-                  "required": ["id", "customer_id", "title", "description", "link_url", "admin_url", "created_at", "updated_at"],
+                  "required": ["id", "customer_id", "title", "description", "category", "link_url", "admin_url", "created_at", "updated_at"],
                   "additionalProperties": false
                 }
               }
@@ -582,7 +589,7 @@
     "/models/{id}": {
       "patch": {
         "operationId": "updateModel",
-        "summary": "Change a model's title or description; only what is given changes",
+        "summary": "Change a model's title, description or category; only what is given changes",
         "description": "The REST counterpart of the MCP tool `update_model`.",
         "tags": ["Models"],
         "security": [{ "bearer": [] }],
@@ -595,7 +602,12 @@
                 "type": "object",
                 "properties": {
                   "title": { "type": "string", "minLength": 1, "maxLength": 160, "description": "What the customer sees as the model's name." },
-                  "description": { "description": "A line or two the customer sees under the title.", "type": "string", "maxLength": 4000 }
+                  "description": { "description": "A line or two the customer sees under the title.", "type": "string", "maxLength": 4000 },
+                  "category": {
+                    "description": "What the customer's page groups it under, e.g. Küche; use one the customer's models already have (list_models) where it fits.",
+                    "type": "string",
+                    "maxLength": 40
+                  }
                 }
               }
             }
@@ -613,6 +625,7 @@
                     "customer_id": { "type": "string", "minLength": 1 },
                     "title": { "type": "string" },
                     "description": { "type": ["string", "null"] },
+                    "category": { "description": "What the customer's page groups it under; null: none.", "type": ["string", "null"] },
                     "link_url": {
                       "description": "The link that opens this model for its customer; null when the customer's link is revoked.",
                       "type": ["string", "null"]
@@ -621,7 +634,7 @@
                     "created_at": { "type": "string" },
                     "updated_at": { "type": "string" }
                   },
-                  "required": ["id", "customer_id", "title", "description", "link_url", "admin_url", "created_at", "updated_at"],
+                  "required": ["id", "customer_id", "title", "description", "category", "link_url", "admin_url", "created_at", "updated_at"],
                   "additionalProperties": false
                 }
               }
@@ -680,6 +693,91 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/customers/{id}/models/order": {
+      "put": {
+        "operationId": "orderModels",
+        "summary": "Put a customer's models in the order their page shows; those left out follow as they were",
+        "description": "The REST counterpart of the MCP tool `order_models`.",
+        "tags": ["Models"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The customer's id", "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "minItems": 1,
+                    "maxItems": 1000,
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1 },
+                    "description": "Models of the customer (list_models), in the order wanted; those left out follow as they were."
+                  }
+                },
+                "required": ["ids"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The customer's models in their new order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "minLength": 1 },
+                          "customer_id": { "type": "string", "minLength": 1 },
+                          "title": { "type": "string" },
+                          "description": { "type": ["string", "null"] },
+                          "category": { "description": "What the customer's page groups it under; null: none.", "type": ["string", "null"] },
+                          "link_url": {
+                            "description": "The link that opens this model for its customer; null when the customer's link is revoked.",
+                            "type": ["string", "null"]
+                          },
+                          "admin_url": { "type": "string", "description": "The model's page in the web app, for the person who runs preview." },
+                          "created_at": { "type": "string" },
+                          "updated_at": { "type": "string" }
+                        },
+                        "required": ["id", "customer_id", "title", "description", "category", "link_url", "admin_url", "created_at", "updated_at"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["models"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request can't be read, or a value in it is not acceptable (`invalid_input`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "413": {
+            "description": "The request body is larger than 256 KiB (`too_large`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
         }
       }
     },

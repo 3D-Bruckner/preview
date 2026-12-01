@@ -184,6 +184,23 @@ describe("models", () => {
   });
 });
 
+describe("categories and order", () => {
+  it("create_model and update_model take a category, list_models shows it, order_models sets the customer's order", async () => {
+    const me = await owner();
+    const c = await tool<{ id: string }>("create_customer", { name: "Ada" }, me);
+    const a = await tool<{ id: string; category: string }>("create_model", { customerId: c.id, title: "A", category: "Küche" }, me);
+    const b = await tool<{ id: string }>("create_model", { customerId: c.id, title: "B" }, me);
+    expect(a.category).toBe("Küche");
+    expect(await tool("update_model", { id: b.id, category: "küche" }, me)).toMatchObject({ category: "Küche" });
+    const listed = async () => (await tool<{ models: { title: string }[] }>("list_models", { customerId: c.id }, me)).models.map((m) => m.title);
+    expect(await listed()).toEqual(["B", "A"]);
+    const r = await tool<{ models: { title: string }[] }>("order_models", { customerId: c.id, ids: [a.id] }, me);
+    expect(r.models.map((m) => m.title)).toEqual(["A", "B"]);
+    expect(await listed()).toEqual(["A", "B"]);
+    expect(await refusal("order_models", { customerId: c.id, ids: ["nope"] }, me)).toMatch(/no model nope/);
+  });
+});
+
 describe("versions", () => {
   it("reread_facts reads a version's 3MF again and says what it found", async () => {
     const me = await owner();

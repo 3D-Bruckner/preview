@@ -137,4 +137,16 @@ export const MIGRATIONS: Migration[] = [
       update models set last_version = coalesce((select max(number) from versions where model_id = models.id), 0);
     `,
   },
+  {
+    // A model's category, and its place among its customer's models (the operator's order). They start as they were shown: newest first.
+    name: "categories",
+    sql: `
+      alter table models add column category text;
+      alter table models add column position integer not null default 0;
+      update models set position = (
+        select count(*) from models o
+        where o.customer_id = models.customer_id and (o.created_at > models.created_at or (o.created_at = models.created_at and o.id <= models.id))
+      );
+    `,
+  },
 ];

@@ -15,7 +15,7 @@ import { addVersion, deleteVersion, versionDownload } from "./files";
 import { createUploadTool, uploadOwner } from "next-app-kit/uploads";
 import { customerPath } from "./links";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
-import { createModel, deleteModel, getModel, listModels, updateModel } from "./models";
+import { createModel, deleteModel, getModel, listModels, orderModels, updateModel } from "./models";
 import type { Runtime } from "./runtime";
 import {
   customerInputSchema,
@@ -44,6 +44,7 @@ import {
   filamentSchema,
   sliceSchema,
   modelInputSchema,
+  modelOrderSchema,
   modelOf,
   modelPatchSchema,
   modelSchema,
@@ -200,7 +201,8 @@ export function mcpTools(rt: Runtime): Tool[] {
     // Models
     defineTool({
       name: "list_models",
-      description: "List models, newest first, all of them or one customer's; each with the link that opens it for its customer.",
+      description:
+        "List models: all of them, newest first, or one customer's, in the order their page shows; each with its category and the link that opens it for its customer.",
       input: z.object({ customerId: z.string().min(1).optional().describe("Only this customer's models (list_customers).") }),
       output: z.object({ models: z.array(modelSchema) }),
       annotations: READ,
@@ -208,14 +210,18 @@ export function mcpTools(rt: Runtime): Tool[] {
         const models = listModels(rt, { customerId }).map((m) => modelOf(rt, m));
         return {
           models,
-          guidance: [models.length === 0 ? "No models; create_model adds one for a customer." : "list_versions shows a model's versions."],
+          guidance: [
+            models.length === 0
+              ? "No models; create_model adds one for a customer."
+              : "list_versions shows a model's versions; order_models changes a customer's order, update_model a category.",
+          ],
         };
       },
     }),
     defineTool({
       name: "create_model",
       description:
-        "Add a model for a customer (list_customers). Ask for its title and, if wanted, a line of description. It has no versions until one is uploaded.",
+        "Add a model for a customer (list_customers). Ask for its title and, if wanted, a line of description and a category (one the customer's models already have where it fits: list_models). It comes first on their page (order_models moves it) and has no versions until one is uploaded.",
       input: modelInputSchema,
       output: modelSchema,
       annotations: WRITE,
@@ -236,7 +242,7 @@ export function mcpTools(rt: Runtime): Tool[] {
     }),
     defineTool({
       name: "update_model",
-      description: "Change a model's title or description; only what is given changes (an empty description clears it).",
+      description: "Change a model's title, description or category; only what is given changes (an empty description or category clears it).",
       input: modelPatchSchema.extend({ id: z.string().min(1).describe("The model's id (list_models).") }),
       output: modelSchema,
       annotations: WRITE,
@@ -244,6 +250,22 @@ export function mcpTools(rt: Runtime): Tool[] {
         const m = updateModel(rt, id, patch);
         if (!m.ok) return refused(m);
         return { ...modelOf(rt, m.value), guidance: ["Changed; the customer sees it on their next visit."] };
+      },
+    }),
+    defineTool({
+      name: "order_models",
+      description:
+        "Put a customer's models in the order their page shows. The given ones come first, in the given order; those left out follow as they were, so one id moves that model to the top.",
+      input: modelOrderSchema.extend({ customerId: z.string().min(1).describe("The customer (list_customers).") }),
+      output: z.object({ models: z.array(modelSchema) }),
+      annotations: WRITE,
+      handle: async ({ customerId, ids }) => {
+        const o = orderModels(rt, customerId, ids);
+        if (!o.ok) return refused(o);
+        return {
+          models: o.value.map((m) => modelOf(rt, m)),
+          guidance: ["The customer sees this order on their next visit, unless they sort by date or name; the categories follow it too."],
+        };
       },
     }),
     defineTool({

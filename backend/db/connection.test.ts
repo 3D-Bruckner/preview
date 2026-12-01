@@ -41,4 +41,18 @@ describe("openDatabase", () => {
     ]);
     db.close();
   });
+
+  it("the models' places start as they were shown: newest first, each customer's on their own", () => {
+    const db = new Database(":memory:");
+    const at = MIGRATIONS.findIndex((m) => m.name === "categories");
+    for (const m of MIGRATIONS.slice(0, at)) db.exec(m.sql);
+    db.exec(`insert into customers (id, name, created_at) values ('c', 'C', ''), ('d', 'D', '');
+      insert into models (id, customer_id, title, created_at, updated_at) values
+        ('old', 'c', '', '1', ''), ('b', 'c', '', '2', ''), ('a', 'c', '', '2', ''), ('new', 'c', '', '3', ''), ('theirs', 'd', '', '1', '');`);
+    const before = db.prepare("select id from models order by customer_id, created_at desc, id").pluck().all();
+    db.exec(MIGRATIONS[at]!.sql);
+    expect(db.prepare("select id from models order by customer_id, position").pluck().all()).toEqual(before);
+    expect(db.prepare("select position from models order by customer_id, position").pluck().all()).toEqual([1, 2, 3, 4, 1]);
+    db.close();
+  });
 });
