@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { logoFile } from "./brand";
+import { iconFile, logoFile } from "./brand";
 import { loadConfig } from "./config";
 
 const config = (dataDir: string, logo: string) =>
@@ -25,5 +25,21 @@ describe("logoFile", () => {
     expect(logoFile(config(dataDir, "brand/db.png"))).toBeNull();
     expect(logoFile(config(dataDir, "brand/missing.png"))).toBeNull();
     expect(logoFile(loadConfig({ PUBLIC_URL: "https://preview.example.com", PREVIEW_SECRET: "s".repeat(32), DATA_DIR: dataDir }))).toBeNull();
+  });
+});
+
+describe("iconFile", () => {
+  it("serves the icon by the same rules, apart from the logo", () => {
+    const dataDir = mkdtempSync(join(process.env.DATA_DIR!, "icon-"));
+    const outside = mkdtempSync(join(process.env.DATA_DIR!, "outside-"));
+    writeFileSync(join(dataDir, "icon.svg"), "<svg/>");
+    writeFileSync(join(outside, "secret.svg"), "<svg/>");
+    symlinkSync(join(outside, "secret.svg"), join(dataDir, "away.svg"));
+    const at = (icon: string) =>
+      iconFile(loadConfig({ PUBLIC_URL: "https://preview.example.com", PREVIEW_SECRET: "s".repeat(32), DATA_DIR: dataDir, PREVIEW_ICON: icon }));
+    expect(at("icon.svg")).toEqual({ path: join(dataDir, "icon.svg"), type: "image/svg+xml" });
+    expect(at("away.svg")).toBeNull();
+    expect(at("missing.png")).toBeNull();
+    expect(iconFile(config(dataDir, "icon.svg"))).toBeNull();
   });
 });

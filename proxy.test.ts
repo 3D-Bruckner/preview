@@ -41,6 +41,7 @@ describe("proxy", () => {
       "/icons/icon-192.png",
       "/favicon.ico",
       "/brand/logo",
+      "/brand/icon",
       "/k/abc/files/v1/model.3mf",
       "/k/abc/files/v1/0b6f3c1e-1111-4222-8333-944445555666",
     ])
@@ -67,8 +68,8 @@ describe("proxy and the Home Screen's files", () => {
   it("staticAssetsNotRewritten: never runs on the manifest, the icons or anything with a file extension", () => {
     for (const path of [
       "/manifest.webmanifest",
-      "/apple-icon.png",
-      "/icon.svg",
+      "/icons/apple-icon.png",
+      "/icons/icon.svg",
       "/favicon.ico",
       "/icons/icon-192.png",
       "/icons/maskable-512.png",

@@ -120,6 +120,8 @@ describe("loadConfig", () => {
         PREVIEW_BRAND_URL: "https://studio.example.com",
         PREVIEW_ACCENT_COLOR: "#0A7C5A",
         PREVIEW_LOGO: "brand/logo.svg",
+        PREVIEW_ICON: "brand/icon.svg",
+        PREVIEW_BRAND_ACCENT: "Test",
         PREVIEW_IMPRINT_URL: "https://studio.example.com/imprint",
         PREVIEW_PRIVACY_URL: "https://studio.example.com/privacy",
       }),
@@ -137,6 +139,8 @@ describe("loadConfig", () => {
         url: "https://studio.example.com",
         accentColor: "#0a7c5a",
         logo: "/srv/preview/brand/logo.svg",
+        icon: "/srv/preview/brand/icon.svg",
+        accent: "Test",
         imprintUrl: "https://studio.example.com/imprint",
         privacyUrl: "https://studio.example.com/privacy",
       },
@@ -163,6 +167,17 @@ describe("loadConfig", () => {
       expect(() => at(v), v).toThrow("PREVIEW_LOGO must be an .svg or .png file inside DATA_DIR");
   });
 
+  it("takes the icon as the logo, and an accented part only when the name starts with it", () => {
+    expect(() => loadConfig(env({ DATA_DIR: "/srv/preview", PREVIEW_ICON: "../icon.svg" }))).toThrow(
+      "PREVIEW_ICON must be an .svg or .png file inside DATA_DIR",
+    );
+    expect(() => loadConfig(env({ PREVIEW_ICON: "icon.ico" }))).toThrow("PREVIEW_ICON");
+    for (const accent of ["Studio", "Test Studios", "test"])
+      expect(() => loadConfig(env({ PREVIEW_BRAND_NAME: "Test Studio", PREVIEW_BRAND_ACCENT: accent })), accent).toThrow(
+        "PREVIEW_BRAND_ACCENT must be how PREVIEW_BRAND_NAME starts",
+      );
+  });
+
   it("refuses a brand, imprint or privacy link that isn't an http(s) URL", () => {
     for (const name of ["PREVIEW_BRAND_URL", "PREVIEW_IMPRINT_URL", "PREVIEW_PRIVACY_URL"])
       for (const v of ["studio.example.com", "javascript:alert(1)", "mailto:a@example.com"])
@@ -183,6 +198,8 @@ describe("loadConfig", () => {
         PREVIEW_BRAND_URL: "",
         PREVIEW_ACCENT_COLOR: "",
         PREVIEW_LOGO: "",
+        PREVIEW_ICON: "",
+        PREVIEW_BRAND_ACCENT: " ",
         PREVIEW_IMPRINT_URL: "",
         PREVIEW_PRIVACY_URL: "",
       }),

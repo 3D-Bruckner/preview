@@ -16,8 +16,12 @@ export type Brand = {
   url?: string;
   /** PREVIEW_ACCENT_COLOR: the accent, as #rrggbb (a #rgb setting is written out). */
   accentColor: string;
+  /** PREVIEW_BRAND_ACCENT: how the name starts, set in the accent colour over a dimension line; none: the name is plain. */
+  accent?: string;
   /** PREVIEW_LOGO: the logo's absolute path, inside DATA_DIR; none: the header shows the name only. */
   logo?: string;
+  /** PREVIEW_ICON: the browser tab's icon, an absolute path inside DATA_DIR; none: the app's own. */
+  icon?: string;
   /** PREVIEW_IMPRINT_URL: the footer's imprint link on every page. */
   imprintUrl?: string;
   /** PREVIEW_PRIVACY_URL: the footer's privacy link on every page. */
@@ -70,7 +74,17 @@ const BRAND_NAME = "PREVIEW_BRAND_NAME must be at most 80 characters";
 const ACCENT = "PREVIEW_ACCENT_COLOR must be a hex colour such as #1d4ed8";
 const MATERIAL = "PREVIEW_SLICER_MATERIAL must be PLA or PETG";
 const FEEDBACK_EMAIL = "PREVIEW_FEEDBACK_EMAIL must be one email address";
-const LOGO = "PREVIEW_LOGO must be an .svg or .png file inside DATA_DIR, such as brand/logo.svg";
+const fileRule = (name: string) => `${name} must be an .svg or .png file inside DATA_DIR, such as brand/logo.svg`;
+const BRAND_ACCENT = "PREVIEW_BRAND_ACCENT must be how PREVIEW_BRAND_NAME starts, such as its first word";
+const imageFile = (name: string) =>
+  z.preprocess(
+    blank,
+    z
+      .string({ error: fileRule(name) })
+      .trim()
+      .regex(/\.(?:svg|png)$/i, fileRule(name))
+      .optional(),
+  );
 
 const schema = z.object({
   NODE_ENV: z.string().optional(),
@@ -92,14 +106,9 @@ const schema = z.object({
       .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, ACCENT)
       .optional(),
   ),
-  PREVIEW_LOGO: z.preprocess(
-    blank,
-    z
-      .string({ error: LOGO })
-      .trim()
-      .regex(/\.(?:svg|png)$/i, LOGO)
-      .optional(),
-  ),
+  PREVIEW_BRAND_ACCENT: z.preprocess(blank, z.string().trim().optional()),
+  PREVIEW_LOGO: imageFile("PREVIEW_LOGO"),
+  PREVIEW_ICON: imageFile("PREVIEW_ICON"),
   PREVIEW_IMPRINT_URL: optionalUrl("PREVIEW_IMPRINT_URL"),
   PREVIEW_PRIVACY_URL: optionalUrl("PREVIEW_PRIVACY_URL"),
   PREVIEW_DEV_USER: optional,
@@ -144,11 +153,11 @@ function longHex(hex: string): string {
   return h.length === 4 ? `#${h[1]}${h[1]}${h[2]}${h[2]}${h[3]}${h[3]}` : h;
 }
 
-/** PREVIEW_LOGO as an absolute path inside `dataDir` (a relative one is taken from there); throws when it would lead out of it. */
-function logoPath(dataDir: string, logo: string): string {
+/** PREVIEW_LOGO or PREVIEW_ICON as an absolute path inside `dataDir` (a relative one is taken from there); throws when it would lead out of it. */
+function imagePath(name: string, dataDir: string, file: string): string {
   const root = resolve(dataDir);
-  const path = resolve(root, logo);
-  if (!isInside(root, path)) throw new Error(LOGO);
+  const path = resolve(root, file);
+  if (!isInside(root, path)) throw new Error(fileRule(name));
   return path;
 }
 
@@ -161,7 +170,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const dataDir = e.DATA_DIR ?? "/data";
   const brand: Brand = { name: e.PREVIEW_BRAND_NAME ?? DEFAULT_BRAND_NAME, accentColor: longHex(e.PREVIEW_ACCENT_COLOR ?? DEFAULT_ACCENT) };
   if (e.PREVIEW_BRAND_URL) brand.url = e.PREVIEW_BRAND_URL;
-  if (e.PREVIEW_LOGO) brand.logo = logoPath(dataDir, e.PREVIEW_LOGO);
+  if (e.PREVIEW_LOGO) brand.logo = imagePath("PREVIEW_LOGO", dataDir, e.PREVIEW_LOGO);
+  if (e.PREVIEW_ICON) brand.icon = imagePath("PREVIEW_ICON", dataDir, e.PREVIEW_ICON);
+  if (e.PREVIEW_BRAND_ACCENT) {
+    if (!brand.name.startsWith(e.PREVIEW_BRAND_ACCENT)) throw new Error(BRAND_ACCENT);
+    brand.accent = e.PREVIEW_BRAND_ACCENT;
+  }
   if (e.PREVIEW_IMPRINT_URL) brand.imprintUrl = e.PREVIEW_IMPRINT_URL;
   if (e.PREVIEW_PRIVACY_URL) brand.privacyUrl = e.PREVIEW_PRIVACY_URL;
   const config: Config = {

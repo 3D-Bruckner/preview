@@ -12,7 +12,7 @@ import { cookieValue, isLocale, LANG_COOKIE, LANG_HEADER, languageOf, type Local
 // endpoints, MCP, the uploads, the health check and the OAuth metadata. Next 16 buffers the body of every request the proxy sees and passes
 // on only its first 10 MB (proxyClientMaxBodySize, next/dist/server/body-streams.js), so an upload posted through it would arrive cut off; a
 // route handler that needs the language picks it itself with languageOf. So are the files the Home Screen asks for: the manifest, the
-// icons, anything with a file extension, a customer's files (app/k/[token]/files) and the brand's logo.
+// icons, anything with a file extension, a customer's files (app/k/[token]/files) and the brand's logo and icon.
 //
 // A customer's pages (/k/<token>…) open in the customer's language (customerLanguage) unless the visitor picked one in the switch; a
 // token that opens nothing falls back to the browser's, like any page. The proxy sets no cookie (only the switch does), and keeps the
@@ -52,5 +52,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: "/((?!api/|_next/|\\.well-known/|icons/|brand/logo$|k/[^/]+/files/|mcp$|health$|[^/]+\\.[a-zA-Z0-9]+$).*)",
+  matcher: "/((?!api/|_next/|\\.well-known/|icons/|brand/(?:logo|icon)$|k/[^/]+/files/|mcp$|health$|[^/]+\\.[a-zA-Z0-9]+$).*)",
 };

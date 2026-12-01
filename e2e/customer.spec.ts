@@ -243,9 +243,19 @@ test("the customer pages show the instance's brand, its logo and its imprint, an
   await expect(page).toHaveTitle(/Test Studio/);
   expect(await page.content()).not.toMatch(/bruckner/i);
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Impressum" })).toHaveAttribute("href", "https://studio.example.com/imprint");
-  const r = await page.request.get("/brand/logo");
-  expect(r.headers()).toMatchObject({ "content-type": "image/svg+xml", "x-content-type-options": "nosniff" });
-  expect(r.headers()["content-security-policy"]).toBe("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox");
+  await expect(
+    header
+      .locator("a, span")
+      .filter({ hasText: /^Test Studio$/ })
+      .first(),
+  ).toBeVisible();
+  await expect(header.getByText("Test", { exact: true })).toHaveClass(/text-accent/);
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/brand/icon");
+  for (const image of ["/brand/logo", "/brand/icon"]) {
+    const r = await page.request.get(image);
+    expect(r.headers()).toMatchObject({ "content-type": "image/svg+xml", "x-content-type-options": "nosniff" });
+    expect(r.headers()["content-security-policy"]).toBe("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox");
+  }
 });
 
 test.describe("on a desktop", () => {
