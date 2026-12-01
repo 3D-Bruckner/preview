@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createCustomer } from "./customers";
-import { createModel, getModel, listModels, orderModels, updateModel } from "./models";
+import { createModel, getModel, listModels, orderModels, renameCategory, updateModel } from "./models";
 import type { Outcome } from "next-app-kit/outcome";
 import { testRuntime, type TestRuntime } from "./testing/runtime";
 
@@ -104,5 +104,49 @@ describe("orderModels", () => {
     const before = value(getModel(rt, a)).updatedAt;
     value(orderModels(rt, c.id, [a]));
     expect(value(getModel(rt, a)).updatedAt).toBe(before);
+  });
+});
+
+describe("renameCategory", () => {
+  const seed = () => {
+    const c = value(createCustomer(rt, { name: "A" }));
+    for (const [title, category] of [
+      ["One", "Küche"],
+      ["Two", "Küche"],
+      ["Three", "Spiel"],
+      ["Four", ""],
+    ])
+      value(createModel(rt, { customerId: c.id, title: title!, category }));
+    return c;
+  };
+  const shown = (customerId: string) => listModels(rt, { customerId }).map((m) => `${m.title}: ${m.category}`);
+
+  it("renames it on all its models, found in any spelling, and leaves the others, the order and other customers alone", () => {
+    const c = seed();
+    const other = seed();
+    const changed = value(renameCategory(rt, c.id, { from: " küche ", to: "  Bad  und WC " }));
+    expect(changed.map((m) => m.title)).toEqual(["Two", "One"]);
+    expect(shown(c.id)).toEqual(["Four: null", "Three: Spiel", "Two: Bad und WC", "One: Bad und WC"]);
+    expect(shown(other.id)).toEqual(["Four: null", "Three: Spiel", "Two: Küche", "One: Küche"]);
+  });
+
+  it("changes only the spelling, joins a category there is in its spelling, and an empty name removes it", () => {
+    const c = seed();
+    value(renameCategory(rt, c.id, { from: "Küche", to: "KÜCHE" }));
+    expect(shown(c.id)[3]).toBe("One: KÜCHE");
+    value(renameCategory(rt, c.id, { from: "KÜCHE", to: "spiel" }));
+    expect(shown(c.id)).toEqual(["Four: null", "Three: Spiel", "Two: Spiel", "One: Spiel"]);
+    value(renameCategory(rt, c.id, { from: "Spiel", to: " " }));
+    expect(shown(c.id)).toEqual(["Four: null", "Three: null", "Two: null", "One: null"]);
+  });
+
+  it("refuses an unknown customer, a category the customer lacks, none, and a name too long, and changes nothing", () => {
+    const c = seed();
+    const before = shown(c.id);
+    expect(renameCategory(rt, "nope", { from: "Küche", to: "X" })).toMatchObject({ ok: false, reason: "not_found" });
+    expect(renameCategory(rt, c.id, { from: "Garten", to: "X" })).toMatchObject({ ok: false, reason: "not_found" });
+    expect(renameCategory(rt, c.id, { from: " ", to: "X" })).toMatchObject({ ok: false, reason: "not_found" });
+    expect(renameCategory(rt, c.id, { from: "Küche", to: "x".repeat(41) })).toMatchObject({ ok: false, reason: "invalid" });
+    expect(shown(c.id)).toEqual(before);
   });
 });

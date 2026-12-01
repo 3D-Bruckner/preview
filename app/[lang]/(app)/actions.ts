@@ -17,7 +17,9 @@ import {
   deleteMessageTemplate,
   deleteModel,
   deleteVersion,
+  listModels,
   orderModels,
+  renameCategory,
   renewLink,
   resliceVersion,
   updateMessageTemplate,
@@ -158,6 +160,19 @@ export async function saveModelOrder(customerId: string, ids: string[]): Promise
   if (!out.ok) return refused(t, out, t.admin.refused.other);
   refresh();
   return { ok: true };
+}
+
+/** A category's new name on all the customer's models (ModelCategories): another one's joins the two, an empty one removes it. */
+export async function saveCategory(customerId: string, from: string, to: string): Promise<Result> {
+  const t = await words();
+  if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
+  const out = renameCategory(runtime(), customerId, { from, to });
+  if (!out.ok) return refused(t, out, t.admin.refused.other);
+  const now = out.value[0]!.category;
+  const joined = now !== null && listModels(runtime(), { customerId }).filter((m) => m.category === now).length > out.value.length;
+  refresh();
+  const c = t.admin.customer;
+  return { ok: true, message: now === null ? c.categoryRemoved(from) : joined ? c.categoryJoined(from, now) : c.categoryRenamed(from, now) };
 }
 
 /** Deletes a model for good and goes back to its customer; only a refusal comes back. */

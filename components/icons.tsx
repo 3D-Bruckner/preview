@@ -15,6 +15,7 @@ export {
   Upload as UploadIcon,
   X as RemoveIcon,
   ArrowDownUp as OrderIcon,
+  Tags as CategoriesIcon,
   Box as ModelsIcon,
   Check as SavedIcon,
   ArrowDown as MoveDownIcon,

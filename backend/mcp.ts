@@ -15,7 +15,7 @@ import { addVersion, deleteVersion, versionDownload } from "./files";
 import { createUploadTool, uploadOwner } from "next-app-kit/uploads";
 import { customerPath } from "./links";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
-import { createModel, deleteModel, getModel, listModels, orderModels, updateModel } from "./models";
+import { createModel, deleteModel, getModel, listModels, orderModels, renameCategory, updateModel } from "./models";
 import type { Runtime } from "./runtime";
 import {
   customerInputSchema,
@@ -44,6 +44,7 @@ import {
   filamentSchema,
   sliceSchema,
   modelInputSchema,
+  categoryRenameSchema,
   modelOrderSchema,
   modelOf,
   modelPatchSchema,
@@ -213,7 +214,7 @@ export function mcpTools(rt: Runtime): Tool[] {
           guidance: [
             models.length === 0
               ? "No models; create_model adds one for a customer."
-              : "list_versions shows a model's versions; order_models changes a customer's order, update_model a category.",
+              : "list_versions shows a model's versions; order_models changes a customer's order, update_model one model's category, rename_category a whole one.",
           ],
         };
       },
@@ -265,6 +266,22 @@ export function mcpTools(rt: Runtime): Tool[] {
         return {
           models: o.value.map((m) => modelOf(rt, m)),
           guidance: ["The customer sees this order on their next visit, unless they sort by date or name; the categories follow it too."],
+        };
+      },
+    }),
+    defineTool({
+      name: "rename_category",
+      description:
+        "Rename a category on all of a customer's models that have it. Another category's name joins the two and an empty one removes the category (the models stay); neither can be undone in one step, so ask the person first.",
+      input: categoryRenameSchema.extend({ customerId: z.string().min(1).describe("The customer (list_customers).") }),
+      output: z.object({ models: z.array(modelSchema) }),
+      annotations: WRITE,
+      handle: async ({ customerId, from, to }) => {
+        const r = renameCategory(rt, customerId, { from, to });
+        if (!r.ok) return refused(r);
+        return {
+          models: r.value.map((m) => modelOf(rt, m)),
+          guidance: [`Changed on ${r.value.length} model(s); the customer sees it on their next visit.`],
         };
       },
     }),

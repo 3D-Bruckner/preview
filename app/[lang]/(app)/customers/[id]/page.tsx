@@ -14,6 +14,7 @@ import { CustomerList } from "../../CustomerList";
 import { listedCustomers, split } from "../../listed";
 import { EditCustomer } from "./CustomerDetails";
 import { LinkPanel } from "./LinkPanel";
+import { ModelCategories } from "./ModelCategories";
 import { ModelOrder } from "./ModelOrder";
 import { NewModel } from "./NewModel";
 
@@ -86,7 +87,13 @@ export default async function CustomerAdminPage({ params, searchParams }: PagePr
             <h2 id="models" className="flex items-baseline gap-2 text-sm font-semibold">
               {t.models} <span className="font-normal text-muted tabular">{all.length}</span>
             </h2>
-            {all.length > 1 && <ModelOrder customerId={c.id} models={all.map((m) => ({ id: m.id, title: m.title, category: m.category }))} />}
+            <div className="flex flex-wrap gap-2">
+              <ModelCategories
+                customerId={c.id}
+                categories={categoriesOf(all).flatMap(({ category, count }) => (category === null ? [] : { category, count }))}
+              />
+              {all.length > 1 && <ModelOrder customerId={c.id} models={all.map((m) => ({ id: m.id, title: m.title, category: m.category }))} />}
+            </div>
           </div>
           <ModelFilterBar lang={lang} path={`/customers/${c.id}`} list={all} filter={filter} className="px-4 pt-3 md:px-5" />
           {all.length === 0 ? (

@@ -119,6 +119,30 @@ export function orderModels(rt: Runtime, customerId: string, ids: string[]): Out
   });
 }
 
+/**
+ * Renames a category on all of a customer's models that have it: to another one's name it joins that one, to an empty one it is removed.
+ * Answers the models it changed.
+ */
+export function renameCategory(rt: Runtime, customerId: string, { from, to }: { from: string; to: string }): Outcome<Model[]> {
+  const name = checkCategory(to);
+  if (!name.ok) return name;
+  const key = from.trim().replace(/\s+/g, " ").toLocaleLowerCase();
+  return mutation(rt, () => {
+    if (!rt.store.customer(customerId)) return notFound(`No customer ${customerId}.`);
+    const rows = rt.store.models(customerId);
+    const own = rows.filter((m) => m.category !== null && m.category.toLocaleLowerCase() === key);
+    if (own.length === 0) return notFound(`The customer has no category "${from}".`);
+    // The category's own spelling isn't kept: "küche" can become "Küche".
+    const category = spelled(
+      rows.filter((m) => !own.includes(m)),
+      name.value,
+    );
+    const updated_at = rt.clock().toISOString();
+    for (const m of own) rt.store.updateModel(m.id, { category, updated_at });
+    return ok(own.map((m) => model(rt.store.model(m.id)!)));
+  });
+}
+
 /** Every model, newest first, or one customer's, in the operator's order. */
 export function listModels(rt: Runtime, filter: { customerId?: string }): Model[] {
   return rt.store.models(filter.customerId).map(model);

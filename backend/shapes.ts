@@ -69,6 +69,11 @@ export const modelInputSchema = z.object({
     .describe("What the customer's page groups it under, e.g. Küche; use one the customer's models already have (list_models) where it fits."),
 });
 
+export const categoryRenameSchema = z.object({
+  from: z.string().min(1).describe("The category as it is, in any case (list_models)."),
+  to: z.string().max(CATEGORY_MAX).describe("Its new name; another category's name joins the two, an empty one removes it from the models."),
+});
+
 export const modelPatchSchema = modelInputSchema.omit({ customerId: true }).partial();
 
 export const modelOrderSchema = z.object({

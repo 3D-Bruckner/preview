@@ -132,6 +132,38 @@ test("the operator drags a model to its place, and Abbrechen forgets it", async 
   await expect(tiles(page)).toHaveText(["Topf", "Zange", "Haken", "Apfelschale"]);
 });
 
+test("the operator renames a category, joins two and removes one; the button says which", async ({ page }) => {
+  const c = await seed();
+  await signIn(page, `/customers/${c.id}?category=Werkstatt`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Kategorien bearbeiten" }).click();
+  const dialog = page.getByRole("dialog");
+  const field = (name: string) => dialog.getByLabel(`Neuer Name für ${name}`);
+  const row = (name: string) => dialog.getByRole("listitem").filter({ has: page.getByLabel(`Neuer Name für ${name}`) });
+  await expect(row("Küche & Bad").getByRole("button", { name: "Umbenennen" })).toBeDisabled();
+  await noViolations(page);
+  await field("Werkstatt").fill("Garten");
+  await row("Werkstatt").getByRole("button", { name: "Umbenennen" }).click();
+  await expect(dialog.getByText("Werkstatt heißt jetzt Garten.")).toBeVisible();
+  await expect(field("Garten")).toBeFocused();
+  // The chip that was on went with its old name: the page shows all.
+  await expect(page.locator("nav[aria-label=Kategorien] a")).toHaveText(["Alle 4", "Garten 1", "Küche & Bad 2", "Sonstiges 1"]);
+  await field("Garten").fill("küche & bad");
+  await row("Garten").getByRole("button", { name: "Zusammenlegen" }).click();
+  await expect(dialog.getByText("Garten gehört jetzt zu Küche & Bad.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Fertig" })).toBeFocused();
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+  await field("Küche & Bad").fill("");
+  await row("Küche & Bad").getByRole("button", { name: "Entfernen" }).click();
+  await expect(dialog.getByText("Küche & Bad ist entfernt, die Modelle bleiben.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Fertig" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Kategorien bearbeiten" })).toHaveCount(0);
+  await page.goto(`/k/${c.link}`);
+  await expect(tiles(page)).toHaveText(["Zange", "Haken", "Apfelschale", "Topf"]);
+  await expect(page.getByRole("navigation", { name: "Kategorien" })).toHaveCount(0);
+});
+
 test("pictures", async ({ page }) => {
   test.skip(!process.env.PICS);
   const c = await seed();
@@ -144,5 +176,9 @@ test("pictures", async ({ page }) => {
     await page.screenshot({ path: `${process.env.PICS}/admin-${w}.png`, fullPage: true });
     await page.getByRole("button", { name: "Reihenfolge ändern" }).click();
     await page.screenshot({ path: `${process.env.PICS}/order-${w}.png` });
+    await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+    await page.getByRole("button", { name: "Kategorien bearbeiten" }).click();
+    await page.getByLabel("Neuer Name für Werkstatt").fill("küche & bad");
+    await page.screenshot({ path: `${process.env.PICS}/catedit-${w}.png` });
   }
 });

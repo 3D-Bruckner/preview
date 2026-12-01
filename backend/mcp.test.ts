@@ -199,6 +199,16 @@ describe("categories and order", () => {
     expect(await listed()).toEqual(["A", "B"]);
     expect(await refusal("order_models", { customerId: c.id, ids: ["nope"] }, me)).toMatch(/no model nope/);
   });
+
+  it("rename_category changes it on all the customer's models", async () => {
+    const me = await owner();
+    const c = await tool<{ id: string }>("create_customer", { name: "Ada" }, me);
+    for (const title of ["A", "B"]) await tool("create_model", { customerId: c.id, title, category: "Küche" }, me);
+    const r = await tool<{ models: { category: string | null }[] }>("rename_category", { customerId: c.id, from: "Küche", to: "Bad" }, me);
+    expect(r.models.map((m) => m.category)).toEqual(["Bad", "Bad"]);
+    expect(said(r)).toMatch(/2 model/);
+    expect(await refusal("rename_category", { customerId: c.id, from: "Küche", to: "X" }, me)).toMatch(/no category/);
+  });
 });
 
 describe("versions", () => {
