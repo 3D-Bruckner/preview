@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, startTransition, useActionState, useState, type FormEvent } from "react";
 import { useCopy } from "@/components/CopyProvider";
 import { Dialog } from "@/components/Dialog";
 import { Notice } from "@/components/Notice";
@@ -15,8 +15,10 @@ export function LinkName({ customerId, base, name, onSaved }: { customerId: stri
   const [result, save, pending] = useActionState(async (prev: Result | null, fd: FormData) => {
     const r = await nameCustomerLink(prev, fd);
     if (r.ok) {
-      setOpen(false);
-      onSaved(r);
+      startTransition(() => {
+        setOpen(false);
+        onSaved(r);
+      });
       return null;
     }
     return r;

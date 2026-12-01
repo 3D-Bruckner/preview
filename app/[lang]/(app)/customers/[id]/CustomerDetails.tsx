@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { startTransition, useActionState, useState, useTransition } from "react";
 import { useCopy } from "@/components/CopyProvider";
 import { ConfirmDialog, Dialog } from "@/components/Dialog";
 import { DeleteIcon, EditIcon } from "@/components/icons";
@@ -19,7 +19,8 @@ export function EditCustomer({ customer, models }: { models: number; customer: {
   const [removing, start] = useTransition();
   const [result, submit, pending] = useActionState(async (prev: Awaited<ReturnType<typeof saveCustomer>> | null, fd: FormData) => {
     const r = await saveCustomer(prev, fd);
-    if (r.ok) setOpen(false);
+    // Together with the refreshed page, so the dialog opens on what is stored (as in ModelOrder).
+    if (r.ok) startTransition(() => setOpen(false));
     return r;
   }, null);
   return (

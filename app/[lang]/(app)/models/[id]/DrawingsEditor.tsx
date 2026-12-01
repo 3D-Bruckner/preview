@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { startTransition, useState, useTransition } from "react";
 import { useCopy } from "@/components/CopyProvider";
 import { Dialog } from "@/components/Dialog";
 import { DragIcon, EditIcon, MoveDownIcon, MoveUpIcon } from "@/components/icons";
@@ -161,7 +161,8 @@ function Editor({ versionId, number, drawings, before, onDone }: Props & { onDon
                 versionId,
                 list.map((d) => ({ id: d.id, text: d.text })),
               ).catch((): Result => ({ ok: false, error: t.admin.refused.other }));
-              if (r.ok) onDone();
+              // Together with the refreshed page: opened again before that, the dialog would start from the old one and save over this.
+              if (r.ok) startTransition(onDone);
               else setResult(r);
             })
           }
