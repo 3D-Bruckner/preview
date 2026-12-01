@@ -40,7 +40,7 @@ export { log } from "./log";
 export { MCP_INSTRUCTIONS, mcpContext } from "./mcp";
 export { fillMessage } from "./messagefill";
 export { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageTemplate } from "./messages";
-export { CATEGORY_MAX, createModel, deleteModel, getModel, listModels, orderModels, updateModel, type Model } from "./models";
+export { CATEGORY_MAX, createModel, deleteModel, getModel, listModels, orderModels, renameCategory, updateModel, type Model } from "./models";
 export type { Outcome, Reason } from "next-app-kit/outcome";
 export { OPEN_API, REST_OPS } from "./rest";
 export type { Runtime } from "./runtime";

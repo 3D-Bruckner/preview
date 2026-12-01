@@ -24,7 +24,7 @@ import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
 import { deleteVersion, versionDownload } from "./files";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
-import { createModel, deleteModel, listModels, orderModels, updateModel } from "./models";
+import { createModel, deleteModel, listModels, orderModels, renameCategory, updateModel } from "./models";
 import type { Runtime } from "./runtime";
 import {
   customerInputSchema,
@@ -52,6 +52,7 @@ import {
   filamentSchema,
   sliceSchema,
   modelInputSchema,
+  categoryRenameSchema,
   modelOrderSchema,
   modelOf,
   modelPatchSchema,
@@ -254,6 +255,20 @@ export const REST_OPS: Op<Runtime>[] = [
     errors: [400, 401, 403, 404],
     handle: ({ ctx, params, body }) =>
       answer(orderModels(ctx, params.id!, (body as { ids: string[] }).ids), 200, (list) => ({ models: list.map((m) => modelOf(ctx, m)) })),
+  },
+  {
+    method: "POST",
+    path: "/customers/{id}/categories/rename",
+    operationId: "renameCategory",
+    tool: "rename_category",
+    summary: "Rename a category on all of a customer's models; another one's name joins the two, an empty one removes it",
+    tag: "Models",
+    params: CUSTOMER_ID,
+    body: categoryRenameSchema,
+    ok: { status: 200, description: "The models it changed", schema: z.object({ models: z.array(modelSchema) }) },
+    errors: [400, 401, 403, 404],
+    handle: ({ ctx, params, body }) =>
+      answer(renameCategory(ctx, params.id!, body as { from: string; to: string }), 200, (list) => ({ models: list.map((m) => modelOf(ctx, m)) })),
   },
   {
     method: "DELETE",
