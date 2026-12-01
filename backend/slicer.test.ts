@@ -18,7 +18,7 @@ function value<T>(o: Outcome<T>): T {
   return o.value;
 }
 
-type Call = { url: string; auth: string | null; material: string | null; size: number };
+type Call = { url: string; auth: string | null; material: string | null; settings: string | null; size: number };
 let rt: TestRuntime;
 let modelId: string;
 let now: Date;
@@ -47,7 +47,13 @@ function setUp(env: Record<string, string> = SLICER) {
   rt.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
     const form = init?.body as FormData;
     const file = form.get("file") as File;
-    calls.push({ url: String(url), auth: new Headers(init?.headers).get("authorization"), material: form.get("material") as string | null, size: file.size });
+    calls.push({
+      url: String(url),
+      auth: new Headers(init?.headers).get("authorization"),
+      material: form.get("material") as string | null,
+      settings: form.get("settings") as string | null,
+      size: file.size,
+    });
     const next = answers.shift();
     if (!next) throw new Error("no answer queued");
     return next();
@@ -70,7 +76,9 @@ describe("the slicer's worker", () => {
     expect(enqueueMissing(rt)).toBe(1);
     answers.push(() => estimate());
     expect(await sliceNext(rt)).toBe(true);
-    expect(calls).toEqual([{ url: "https://slicing.test/estimate", auth: "Bearer secret-token", material: "PLA", size: expect.any(Number) }]);
+    expect(calls).toEqual([
+      { url: "https://slicing.test/estimate", auth: "Bearer secret-token", material: "PLA", settings: "project", size: expect.any(Number) },
+    ]);
     expect(versionFigures(rt, v.id)).toEqual({
       figures: { source: "slicer", seconds: 2520, grams: 12.5, filaments: [{ slot: 1, type: "PLA", color: "#d62828", grams: 12.5 }] },
       slicing: null,
@@ -78,6 +86,14 @@ describe("the slicer's worker", () => {
     });
     expect(await sliceNext(rt)).toBe(false);
     expect(enqueueMissing(rt)).toBe(0);
+  });
+
+  it("keeps the service's exact time, not its minutes rounded up", async () => {
+    const v = await upload();
+    enqueueMissing(rt);
+    answers.push(() => estimate({ minutes: 45, seconds: 2667, grams: 18.59, settings: "project" }));
+    await sliceNext(rt);
+    expect(versionFigures(rt, v.id).figures).toMatchObject({ source: "slicer", seconds: 2667, grams: 18.59 });
   });
 
   it("gives a version with its own figures no job, and answers them from the file", async () => {

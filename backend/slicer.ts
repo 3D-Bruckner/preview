@@ -24,6 +24,8 @@ const estimateSchema = z.object({
   ok: z.literal(true),
   grams: z.number().nonnegative(),
   minutes: z.number().nonnegative(),
+  /** The exact time; a service before it answered only minutes, rounded up. */
+  seconds: z.number().nonnegative().optional(),
   filaments: z.array(z.object({ slot: z.number().int().min(1), type: z.string(), color: z.string(), grams: z.number().nonnegative() })),
 });
 
@@ -59,6 +61,8 @@ async function ask(rt: Runtime, versionId: string): Promise<Answer> {
   const form = new FormData();
   form.set("file", new Blob([readFileSync(file.value.path)], { type: "model/3mf" }), "model.3mf");
   form.set("material", materialOf(rt, versionId, slicer.material));
+  // A Bambu Studio project is sliced with the settings saved in it; the service takes its fixed profiles only for a file without any.
+  form.set("settings", "project");
   let res: Response;
   try {
     res = await rt.fetch(`${slicer.url}/estimate`, {
@@ -79,7 +83,7 @@ async function ask(rt: Runtime, versionId: string): Promise<Answer> {
   if (!e.success) return { final: "bad_answer" };
   return {
     done: {
-      seconds: Math.round(e.data.minutes * 60),
+      seconds: Math.round(e.data.seconds ?? e.data.minutes * 60),
       grams: e.data.grams,
       filaments: e.data.filaments.map((f) => ({
         slot: f.slot,

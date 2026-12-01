@@ -4,6 +4,7 @@ import { mcpRoute, type McpContext, type Who } from "next-app-kit/mcp";
 import { callTool, checkRoutesMirrorTools, signedInCookie } from "next-app-kit/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
+import { strToU8, unzipSync, zipSync } from "fflate";
 import { join } from "node:path";
 import { createCustomer } from "./customers";
 import { addVersion } from "./files";
@@ -389,6 +390,21 @@ describe("add_version", () => {
     return (await tool<{ id: string }>("create_model", { customerId: c.id, title: "Vase" }, me)).id;
   };
   const waiting = () => readdirSync(join(rt.config.dataDir, "uploads"));
+
+  it("says so when the 3MF holds no 3D model, as Bambu Studio's sliced export", async () => {
+    const me = await owner();
+    const modelId = await model(me);
+    const plates = unzipSync(bytes("plates.3mf"));
+    const empty =
+      '<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources/><build/></model>';
+    const exported = Object.fromEntries(Object.entries(plates).filter(([n]) => !n.startsWith("3D/Objects/")));
+    const threemf = await sent("plates.3mf", me, Buffer.from(zipSync({ ...exported, "3D/3dmodel.model": strToU8(empty) })));
+    const v = await tool<{ parts: number; figures: unknown }>("add_version", { modelId, threemf }, me);
+    expect(v).toMatchObject({ parts: 0, figures: { source: "file" } });
+    expect(said(v)).toContain("no 3D model");
+    const whole = await tool("add_version", { modelId, threemf: await sent("plates.3mf", me) }, me);
+    expect(said(whole)).not.toContain("no 3D model");
+  });
 
   it("adds the sent files as the next version, says where it is, and takes the uploads away", async () => {
     const me = await owner();

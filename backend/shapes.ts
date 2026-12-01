@@ -94,7 +94,11 @@ export const modelSchema = z.object({
 });
 
 export const figuresSchema = z.object({
-  source: z.enum(["file", "slicer"]).describe("file: Bambu Studio's own slice in the 3MF; slicer: the slicing service's, on its fixed profiles."),
+  source: z
+    .enum(["file", "slicer"])
+    .describe(
+      "file: Bambu Studio's own slice in the 3MF; slicer: the slicing service's, with the project's own settings (its fixed profiles for a file without any).",
+    ),
   seconds: z.number().int().describe("Print time in seconds."),
   grams: z.number().describe("Weight in grams, the whole model."),
   filaments: z.array(z.object({ slot: z.number().int(), type: z.string().nullable(), color: z.string().nullable().describe("#rrggbb"), grams: z.number() })),
