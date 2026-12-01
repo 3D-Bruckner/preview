@@ -87,7 +87,8 @@ test.describe("without JavaScript", () => {
     await page.goto(await seed());
     await expect(page.getByRole("tab")).toHaveCount(0);
     await expect(drawings(page)).toBeVisible();
-    await expect(page.getByText("Druck", { exact: true }).first()).toBeVisible();
+    await expect(viewer(page)).toBeVisible();
+    for (const n of [0, 1]) await expect(page.locator("[role=tabpanel]").nth(n)).toBeVisible();
   });
 });
 
