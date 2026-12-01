@@ -48,7 +48,7 @@ test("the operator writes texts and moves a drawing; the customer reads them as 
   await expect(up).toBeFocused();
   await expect(page.getByRole("dialog").getByRole("status").filter({ hasText: "Zeichnung 2: Platz 1 von 3" })).toHaveCount(1);
   await save(page);
-  await page.goto(`/k/${c.link}/${m.id}`);
+  await page.goto(`/k/${c.link}/${m.id}?view=drawings`);
   const items = page.getByRole("region", { name: "Zeichnungen" }).locator("ul").first().locator("> li");
   await expect(items).toHaveCount(3);
   await expect(items.nth(0).locator("img")).toHaveAttribute("src", new RegExp(v.drawings[1]!.id));
@@ -101,7 +101,7 @@ test("enlarged, the text stands under the picture, changes with it and scrolls w
     { width: 1280, height: 800 },
   ]) {
     await page.setViewportSize(size);
-    await page.goto(`/k/${c.link}/${m.id}`);
+    await page.goto(`/k/${c.link}/${m.id}?view=drawings`);
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Zeichnung 1 groß ansehen" }).click();
     const dialog = page.getByRole("dialog", { name: "Zeichnungen" });
@@ -134,7 +134,7 @@ test("a description is Markdown for the customer and the operator", async ({ pag
     await expect(page.locator("b[onclick]")).toHaveCount(0);
     await noViolations(page);
   };
-  await page.goto(`/k/${c.link}/${m.id}`);
+  await page.goto(`/k/${c.link}/${m.id}?view=drawings`);
   await look();
   if (process.env.PICS) await page.screenshot({ path: `${process.env.PICS}/dt-page.png`, fullPage: true });
   await page.setViewportSize({ width: 1280, height: 800 });

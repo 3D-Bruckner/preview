@@ -444,6 +444,7 @@ export const de: Copy = {
     drawings: "Zeichnungen",
     drawing: (n: number) => `Zeichnung ${n}`,
     pdf: (n: number) => `Zeichnung ${n} (PDF)`,
+    tabs: { label: "Ansicht", model: "3D-Modell" },
     lightbox: {
       open: (n: number) => `Zeichnung ${n} groß ansehen`,
       close: "Schließen",

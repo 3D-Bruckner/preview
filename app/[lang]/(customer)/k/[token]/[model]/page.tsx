@@ -11,6 +11,7 @@ import { Card } from "@/components/Card";
 import { Drawings } from "@/components/Drawings";
 import { ModelReview } from "@/components/ModelReview";
 import { Feedback } from "./Feedback";
+import { VersionLink } from "./VersionLink";
 import { Markdown } from "@/components/Markdown";
 import { ui } from "@/components/ui";
 
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 // One model of a customer's: the 3D view of the picked version (the newest unless ?v=<number> picks another), Maße and Druck under it, the
-// drawings, and beside it the parts with their colour pickers and the Rückmeldung card (ModelReview); under 1024 px it all stacks. One
+// drawings in a tab of their own (?view=drawings), and beside it the parts with their colour pickers and the Rückmeldung card (ModelReview); under 1024 px it all stacks. One
 // version picker by the title, and what is new in the shown version under it. Nothing here is a download: no download attribute, and only
 // a PDF drawing is a link, which the browser opens in its own viewer. A model that is not the token's customer's is the same 404 as any
 // missing page. A look by the customer is recorded (recordView); one by someone signed in to the web app is not, and the version links
@@ -37,7 +38,7 @@ export default async function CustomerModelPage({ params, searchParams }: Props)
   const asked = Number((await searchParams).v);
   const shown = view.versions.find((v) => v.number === asked) ?? view.versions[0]!;
   if (!(await rt.person(await headers()))) recordView(rt, token, shown.id);
-  const href = (n: number) => `${customerPath(token)}/${view.model.id}?v=${n}`;
+  const path = `${customerPath(token)}/${view.model.id}`;
   const when = (iso: string) => <time dateTime={iso}>{formatDay(lang, iso)}</time>;
   return (
     <>
@@ -75,9 +76,9 @@ export default async function CustomerModelPage({ params, searchParams }: Props)
           >
             {view.versions.map((v) => (
               <li key={v.number}>
-                <Link
-                  href={href(v.number)}
-                  prefetch={false}
+                <VersionLink
+                  path={path}
+                  version={v.number}
                   aria-current={v.number === shown.number ? "page" : undefined}
                   className={`block px-3 py-2 hover:bg-surface ${v.number === shown.number ? "font-semibold" : ""}`}
                 >
@@ -87,7 +88,7 @@ export default async function CustomerModelPage({ params, searchParams }: Props)
                     {when(v.createdAt)}
                   </span>
                   {v.note && <span className="block text-[0.8125rem] font-normal text-muted">{v.note}</span>}
-                </Link>
+                </VersionLink>
               </li>
             ))}
           </ul>
@@ -103,7 +104,8 @@ export default async function CustomerModelPage({ params, searchParams }: Props)
         figures={shown.figures}
         printPending={shown.printPending}
         filaments={view.filaments}
-        below={
+        drawingCount={shown.drawings.length}
+        drawings={
           shown.drawings.length > 0 && (
             <Card id="drawings" title={t.drawings} aside={shown.drawings.length}>
               <Drawings drawings={shown.drawings.map((d) => ({ url: d.url, kind: d.kind, text: d.text && <Markdown text={d.text} /> }))} />

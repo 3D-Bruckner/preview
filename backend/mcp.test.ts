@@ -443,6 +443,7 @@ it("every route handler under app/api has a tool, or a reason why not", () => {
       theme: { noTool: "a switch of the page, kept in the browser's cookie" },
       "models/[id]/versions": { tool: "add_version" },
       "versions/[id]/3mf": { tool: "download_version" },
+      "versions/[id]/drawings/[drawing]": { noTool: "the web app's own picture of a drawing" },
       "versions/[id]/preview": { noTool: "the web app's own picture of a version" },
     },
     ctx.tools,
