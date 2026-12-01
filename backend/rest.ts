@@ -24,6 +24,7 @@ import { listFeedback, markFeedbackSeen } from "./feedback";
 import { createFilament, deleteFilament, listFilaments, updateFilament, type FilamentInput } from "./filaments";
 import { deleteVersion, versionDownload } from "./files";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
+import { updateDrawings } from "./drawings";
 import { createModel, deleteModel, listModels, orderModels, renameCategory, updateModel } from "./models";
 import type { Runtime } from "./runtime";
 import {
@@ -53,6 +54,8 @@ import {
   sliceSchema,
   modelInputSchema,
   categoryRenameSchema,
+  drawingSchema,
+  drawingsPatchSchema,
   modelOrderSchema,
   modelOf,
   modelPatchSchema,
@@ -305,6 +308,20 @@ export const REST_OPS: Op<Runtime>[] = [
     ok: { status: 200, description: "The link, until when it works, and the file's name and size", schema: downloadSchema },
     errors: [401, 404],
     handle: ({ ctx, params }) => answer(versionDownload(ctx, params.id!), 200, downloadJson),
+  },
+  {
+    method: "PATCH",
+    path: "/versions/{id}/drawings",
+    operationId: "updateDrawings",
+    tool: "update_drawings",
+    summary: "Change the texts and the order of a version's drawings; only what is given changes",
+    tag: "Models",
+    params: { id: "The version's id" },
+    body: drawingsPatchSchema,
+    ok: { status: 200, description: "The version's drawings in their order", schema: z.object({ drawings: z.array(drawingSchema) }) },
+    errors: [400, 401, 403, 404],
+    handle: ({ ctx, params, body }) =>
+      answer(updateDrawings(ctx, params.id!, body as { order?: string[]; texts?: { id: string; text: string }[] }), 200, (drawings) => ({ drawings })),
   },
   {
     method: "DELETE",

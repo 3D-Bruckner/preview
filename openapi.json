@@ -527,7 +527,11 @@
                 "properties": {
                   "customerId": { "type": "string", "minLength": 1, "description": "The customer the model is for (list_customers)." },
                   "title": { "type": "string", "minLength": 1, "maxLength": 160, "description": "What the customer sees as the model's name." },
-                  "description": { "description": "A line or two the customer sees under the title.", "type": "string", "maxLength": 4000 },
+                  "description": {
+                    "description": "What the customer sees under the title, as Markdown (no HTML or images).",
+                    "type": "string",
+                    "maxLength": 4000
+                  },
                   "category": {
                     "description": "What the customer's page groups it under, e.g. Küche; use one the customer's models already have (list_models) where it fits.",
                     "type": "string",
@@ -602,7 +606,11 @@
                 "type": "object",
                 "properties": {
                   "title": { "type": "string", "minLength": 1, "maxLength": 160, "description": "What the customer sees as the model's name." },
-                  "description": { "description": "A line or two the customer sees under the title.", "type": "string", "maxLength": 4000 },
+                  "description": {
+                    "description": "What the customer sees under the title, as Markdown (no HTML or images).",
+                    "type": "string",
+                    "maxLength": 4000
+                  },
                   "category": {
                     "description": "What the customer's page groups it under, e.g. Küche; use one the customer's models already have (list_models) where it fits.",
                     "type": "string",
@@ -899,8 +907,12 @@
                             "type": "array",
                             "items": {
                               "type": "object",
-                              "properties": { "id": { "type": "string", "minLength": 1 }, "kind": { "type": "string", "enum": ["png", "svg", "pdf"] } },
-                              "required": ["id", "kind"],
+                              "properties": {
+                                "id": { "type": "string", "minLength": 1 },
+                                "kind": { "type": "string", "enum": ["png", "svg", "pdf"] },
+                                "text": { "description": "What the customer reads to it (Markdown); null: nothing.", "type": ["string", "null"] }
+                              },
+                              "required": ["id", "kind", "text"],
                               "additionalProperties": false
                             }
                           },
@@ -1007,6 +1019,95 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/versions/{id}/drawings": {
+      "patch": {
+        "operationId": "updateDrawings",
+        "summary": "Change the texts and the order of a version's drawings; only what is given changes",
+        "description": "The REST counterpart of the MCP tool `update_drawings`.",
+        "tags": ["Models"],
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "description": "The version's id", "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "description": "Drawing ids, the first shown first; those left out follow as they were.",
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1 }
+                  },
+                  "texts": {
+                    "description": "The texts to change; the other drawings keep theirs.",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string", "minLength": 1, "description": "The drawing's id (list_versions)." },
+                        "text": {
+                          "type": "string",
+                          "maxLength": 4000,
+                          "description": "What the customer reads to it, as Markdown (no HTML or images); empty clears it."
+                        }
+                      },
+                      "required": ["id", "text"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The version's drawings in their order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "drawings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string", "minLength": 1 },
+                          "kind": { "type": "string", "enum": ["png", "svg", "pdf"] },
+                          "text": { "description": "What the customer reads to it (Markdown); null: nothing.", "type": ["string", "null"] }
+                        },
+                        "required": ["id", "kind", "text"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["drawings"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request can't be read, or a value in it is not acceptable (`invalid_input`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "401": {
+            "description": "No valid API token or OAuth access token for this API (`unauthorized`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "403": {
+            "description": "The token's scope is `read`, and this changes something (`forbidden`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "404": { "description": "No such thing (`not_found`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "413": {
+            "description": "The request body is larger than 256 KiB (`too_large`)",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
         }
       }
     },

@@ -11,6 +11,7 @@ import { Card } from "@/components/Card";
 import { Drawings } from "@/components/Drawings";
 import { ModelReview } from "@/components/ModelReview";
 import { Feedback } from "./Feedback";
+import { Markdown } from "@/components/Markdown";
 import { ui } from "@/components/ui";
 
 type Props = PageProps<"/[lang]/k/[token]/[model]">;
@@ -51,7 +52,7 @@ export default async function CustomerModelPage({ params, searchParams }: Props)
       <div className="mt-3 mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className={`${ui.h1} break-words md:text-[2.25rem]`}>{view.model.title}</h1>
-          {view.model.description && <p className="mt-2 max-w-[42rem] text-muted">{view.model.description}</p>}
+          {view.model.description && <Markdown text={view.model.description} className="mt-2 max-w-[42rem] text-muted" />}
           {shown.note && view.versions.length > 1 && (
             <p className="mt-2 max-w-[42rem]">
               <b className="font-semibold">{t.newIn(shown.number)}</b> {shown.note}
@@ -105,7 +106,7 @@ export default async function CustomerModelPage({ params, searchParams }: Props)
         below={
           shown.drawings.length > 0 && (
             <Card id="drawings" title={t.drawings} aside={shown.drawings.length}>
-              <Drawings drawings={shown.drawings} />
+              <Drawings drawings={shown.drawings.map((d) => ({ url: d.url, kind: d.kind, text: d.text && <Markdown text={d.text} /> }))} />
             </Card>
           )
         }

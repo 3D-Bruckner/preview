@@ -15,6 +15,7 @@ import { addVersion, deleteVersion, versionDownload } from "./files";
 import { createUploadTool, uploadOwner } from "next-app-kit/uploads";
 import { customerPath } from "./links";
 import { createMessageTemplate, deleteMessageTemplate, listMessageTemplates, updateMessageTemplate, type MessageInput } from "./messages";
+import { updateDrawings } from "./drawings";
 import { createModel, deleteModel, getModel, listModels, orderModels, renameCategory, updateModel } from "./models";
 import type { Runtime } from "./runtime";
 import {
@@ -45,6 +46,8 @@ import {
   sliceSchema,
   modelInputSchema,
   categoryRenameSchema,
+  drawingSchema,
+  drawingsPatchSchema,
   modelOrderSchema,
   modelOf,
   modelPatchSchema,
@@ -354,11 +357,29 @@ export function mcpTools(rt: Runtime): Tool[] {
                 ? `Version ${v.value.number} is on the customer's link now: ${base}${customerPath(link)}/${modelId}.`
                 : `Version ${v.value.number} is added, but the customer's link is revoked, so nobody can open it; renew_link makes a new one.`,
               "list_versions says how its slicing goes; delete_version takes it back.",
+              ...(v.value.drawings.length > 0
+                ? [
+                    "update_drawings writes a text to a drawing and sorts them; a new version's drawings start without texts (list_versions has the last one's).",
+                  ]
+                : []),
             ],
           };
         } finally {
           await taken.done(added);
         }
+      },
+    }),
+    defineTool({
+      name: "update_drawings",
+      description:
+        "Write what the customer reads to a version's drawings (Markdown) and change their order; only what is given changes. Each version has drawings of its own.",
+      input: drawingsPatchSchema.extend({ version_id: z.string().min(1).describe("The version's id (list_versions).") }),
+      output: z.object({ drawings: z.array(drawingSchema) }),
+      annotations: WRITE,
+      handle: async ({ version_id, ...patch }) => {
+        const d = updateDrawings(rt, version_id, patch);
+        if (!d.ok) return refused(d);
+        return { drawings: d.value, guidance: ["Changed; the customer sees it on their next visit, the text under the drawing, also when enlarged."] };
       },
     }),
     defineTool({

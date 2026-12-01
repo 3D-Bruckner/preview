@@ -37,10 +37,10 @@ describe("listVersions", () => {
         facts: null,
       });
     }
-    rt.store.insertDrawing({ id: "d1", version_id: "v2", file: "d1.svg", kind: "svg", position: 0 });
+    rt.store.insertDrawing({ id: "d1", version_id: "v2", file: "d1.svg", kind: "svg", position: 0, text: null });
     const list = value(listVersions(rt, m.id));
     expect(list.map((v) => v.number)).toEqual([2, 1]);
-    expect(list[0]).toMatchObject({ id: "v2", modelId: m.id, note: "thicker", drawings: [{ id: "d1", kind: "svg" }] });
+    expect(list[0]).toMatchObject({ id: "v2", modelId: m.id, note: "thicker", drawings: [{ id: "d1", kind: "svg", text: null }] });
     expect(list[1]!.drawings).toEqual([]);
   });
 });

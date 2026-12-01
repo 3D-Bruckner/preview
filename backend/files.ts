@@ -122,7 +122,9 @@ export async function addVersion(
         created_at: now,
         facts: JSON.stringify(facts),
       });
-      drawings.forEach((d, position) => rt.store.insertDrawing({ id: d.id, version_id: id, file: `${d.id}.${d.kind}`, kind: d.kind, position: position + 1 }));
+      drawings.forEach((d, position) =>
+        rt.store.insertDrawing({ id: d.id, version_id: id, file: `${d.id}.${d.kind}`, kind: d.kind, position: position + 1, text: null }),
+      );
       return ok({
         id,
         modelId,
@@ -130,7 +132,7 @@ export async function addVersion(
         note,
         createdAt: now,
         parts: facts.parts.length,
-        drawings: drawings.map((d) => ({ id: d.id, kind: d.kind })),
+        drawings: drawings.map((d) => ({ id: d.id, kind: d.kind, text: null })),
         seenAt: null,
         ...figuresOf(rt, { facts: JSON.stringify(facts) }, undefined),
       });

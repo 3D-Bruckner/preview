@@ -2,16 +2,18 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { customerPath, getCustomer, getModel, listFeedback, listModels, listVersions, markFeedbackSeen } from "@/backend";
+import { customerPath, getCustomer, getModel, listFeedback, listModels, listVersions, markFeedbackSeen, type Version } from "@/backend";
 import { requirePerson } from "@/app/_lib/signin";
 import { runtime } from "@/app/_lib/runtime";
 import { copyFor } from "@/components/copy";
 import { formatGrams, formatSeen, hoursMinutes } from "@/components/format";
 import { CrumbIcon, DownloadIcon, OpenLinkIcon, ShownIcon } from "@/components/icons";
 import { categoriesOf } from "@/components/modelfilter";
+import { Markdown } from "@/components/Markdown";
 import { ui } from "@/components/ui";
 import { DeleteVersion } from "./DeleteVersion";
 import { CopyModelLink, EditModel } from "./ModelDetails";
+import { DrawingsEditor } from "./DrawingsEditor";
 import { Reslice } from "./Reslice";
 import { UploadVersion } from "./UploadVersion";
 
@@ -21,6 +23,12 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/models/[id
   if (!(await runtime().person(await headers()))) return { title: copyFor(lang).home.title };
   const m = getModel(runtime(), id);
   return { title: m.ok ? m.value.title : copyFor(lang).home.title };
+}
+
+/** The newest of these versions that has a text on a drawing, with its drawings' texts in their order. */
+function textsBefore(older: Version[]): { number: number; texts: (string | null)[] } | null {
+  const v = older.find((x) => x.drawings.some((d) => d.text !== null));
+  return v ? { number: v.number, texts: v.drawings.map((d) => d.text) } : null;
 }
 
 // One model: its title (the pencil edits it and the description), "Wie <Name> es sieht" and the model's link; its versions, newest first,
@@ -71,7 +79,7 @@ export default async function ModelAdminPage({ params, searchParams }: PageProps
               feedback={feedback.length}
             />
           </div>
-          {m.description && <p className="mt-2 max-w-[42rem] text-muted">{m.description}</p>}
+          {m.description && <Markdown text={m.description} className="mt-2 max-w-[42rem] text-muted" />}
         </div>
         {link ? (
           <div className="flex flex-wrap items-start gap-2">
@@ -160,6 +168,9 @@ export default async function ModelAdminPage({ params, searchParams }: PageProps
                             <DownloadIcon aria-hidden="true" className={ui.iconSize} />
                             {t.download}
                           </a>
+                          {v.drawings.length > 0 && (
+                            <DrawingsEditor versionId={v.id} number={v.number} drawings={v.drawings} before={textsBefore(versions.value.slice(i + 1))} />
+                          )}
                           <DeleteVersion versionId={v.id} number={v.number} feedback={own.length} last={versions.value.length === 1} />
                         </div>
                       </div>

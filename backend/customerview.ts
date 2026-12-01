@@ -42,7 +42,8 @@ export type CustomerVersionView = {
    */
   figures: NamedFigures | null;
   printPending: boolean;
-  drawings: { url: string; kind: "png" | "svg" | "pdf" }[];
+  /** In the operator's order; `text` is Markdown. */
+  drawings: { url: string; kind: "png" | "svg" | "pdf"; text: string | null }[];
   /** What the customer sent back on this version, newest first. */
   feedback: { createdAt: string; comment: string | null; wishes: Wish[] }[];
 };
@@ -88,7 +89,7 @@ function versionsOf(rt: Runtime, token: string, modelId: string): CustomerVersio
       facts: factsOf(v) ?? emptyFacts(),
       figures: print.figures && { ...print.figures, filaments: print.figures.filaments.map((f) => ({ ...f, name: filamentName(palette, f) })) },
       printPending: print.slicing === "pending",
-      drawings: drawings.filter((d) => d.version_id === v.id).map((d) => ({ url: `${base}/${d.id}.${d.kind}`, kind: d.kind })),
+      drawings: drawings.filter((d) => d.version_id === v.id).map((d) => ({ url: `${base}/${d.id}.${d.kind}`, kind: d.kind, text: d.text })),
       feedback: feedback.filter((f) => f.versionId === v.id).map((f) => ({ createdAt: f.createdAt, comment: f.comment, wishes: f.wishes })),
     };
   });
