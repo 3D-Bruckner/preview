@@ -123,6 +123,9 @@ test("a model's page shows the newest version, the versions with their notes and
   await expect(versions.nth(1)).toContainText("Erster Entwurf");
 
   // The drawings: the PNG and the SVG as pictures, the PDF the one link, opened by the browser's own viewer.
+  // The open list is over the tabs; Escape closes it.
+  await page.keyboard.press("Escape");
+  await expect(versions).toHaveCount(0);
   const tab = page.getByRole("tab", { name: "Zeichnungen 3" });
   await tab.click();
   const drawings = page.getByRole("region", { name: "Zeichnungen" });
@@ -139,7 +142,11 @@ test("a model's page shows the newest version, the versions with their notes and
   expect(await page.locator('a[href*="/files/"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")!).filter((h) => !h.endsWith(".pdf")))).toEqual([]);
 
   // An older version stays selectable: its 3MF goes to the view, and it has no drawings.
+  const picker = page.locator("main summary").first();
+  await picker.click();
   await versions.nth(1).getByRole("link").click();
+  await expect(picker).toContainText("Version 1");
+  await picker.click();
   await expect(versions.nth(1).getByRole("link")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("region", { name: "Zeichnungen" })).toHaveCount(0);
   const older = await viewer.getAttribute("data-threemf");
@@ -280,10 +287,15 @@ test.describe("on a desktop", () => {
     const viewer = await page.getByRole("img", { name: "3D-Ansicht von Rampe" }).boundingBox();
     const aside = await page.getByRole("complementary").boundingBox();
     expect(aside!.x).toBeGreaterThan(viewer!.x + viewer!.width - 1);
-    // The side panel holds the parts and the Rückmeldung; Maße and Druck are under the view.
-    await expect(page.getByRole("complementary").getByRole("region", { name: /Rückmeldung/ })).toBeVisible();
+    // The side panel holds the parts, from the view's top edge; Maße and Druck are under the view, and the Rückmeldung under all of it.
+    expect(Math.abs(aside!.y - viewer!.y)).toBeLessThan(2);
+    await expect(page.getByRole("complementary").getByRole("region", { name: /Teile/ })).toBeVisible();
+    await expect(page.getByRole("complementary").getByRole("region", { name: /Rückmeldung/ })).toHaveCount(0);
+    const feedback = await page.getByRole("region", { name: /Rückmeldung/ }).boundingBox();
+    expect(feedback!.y).toBeGreaterThan(aside!.y + aside!.height);
     const dims = await page.getByRole("region", { name: /Maße/ }).boundingBox();
     expect(dims!.y).toBeGreaterThan(viewer!.y + viewer!.height - 1);
+    expect(feedback!.y).toBeGreaterThan(dims!.y + dims!.height);
   });
 
   test("the header, the page and the footer share one left edge", async ({ page }) => {
