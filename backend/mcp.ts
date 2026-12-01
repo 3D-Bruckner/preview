@@ -356,6 +356,11 @@ export function mcpTools(rt: Runtime): Tool[] {
               link
                 ? `Version ${v.value.number} is on the customer's link now: ${base}${customerPath(link)}/${modelId}.`
                 : `Version ${v.value.number} is added, but the customer's link is revoked, so nobody can open it; renew_link makes a new one.`,
+              ...(v.value.parts === 0
+                ? [
+                    'Its 3MF holds no 3D model (Bambu Studio\'s "Export plate sliced file" leaves it out), so the customer sees nothing in 3D. Tell the person, and offer to upload the project ("Save project") instead.',
+                  ]
+                : []),
               "list_versions says how its slicing goes; delete_version takes it back.",
               ...(v.value.drawings.length > 0
                 ? [

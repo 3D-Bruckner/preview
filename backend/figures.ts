@@ -7,7 +7,7 @@ import type { FactsFigures } from "./threemf";
 import type { SliceJobRow, VersionRow } from "./db";
 
 export type Figures = FactsFigures & {
-  /** "file": Bambu Studio's own slice, with the operator's profiles; "slicer": the slicing service's, on its fixed profiles. */
+  /** "file": Bambu Studio's own slice, with the operator's profiles; "slicer": the slicing service's, with the project's own settings (its fixed profiles for a file without any). */
   source: "file" | "slicer";
 };
 

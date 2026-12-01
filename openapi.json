@@ -924,7 +924,7 @@
                                   "source": {
                                     "type": "string",
                                     "enum": ["file", "slicer"],
-                                    "description": "file: Bambu Studio's own slice in the 3MF; slicer: the slicing service's, on its fixed profiles."
+                                    "description": "file: Bambu Studio's own slice in the 3MF; slicer: the slicing service's, with the project's own settings (its fixed profiles for a file without any)."
                                   },
                                   "seconds": {
                                     "type": "integer",

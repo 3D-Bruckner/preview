@@ -37,11 +37,11 @@ preview names no one by itself: whoever runs an instance puts their own name, co
 
 A 3MF that Bambu Studio has sliced carries its print time, weight and grams per filament, and preview reads them from the file. For any other 3MF (a workshop's export, a plain 3MF) preview asks a slicing service (`3D-Bruckner/slicing`'s `POST /estimate`), one file at a time, in the background; the customer's page says "wird berechnet" until it answers. A busy or limited service (429, 503, 504) is asked again with backoff, at most 5 times over about an hour; a refusal (400, 413, 422) is final, and the web app offers to try again.
 
-| Variable                  | Default | What it does                                                                                                       |
-| ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
-| `PREVIEW_SLICER_URL`      | none    | The slicing service's base URL. Unset: files without their own figures show none; nothing else changes.            |
-| `PREVIEW_SLICER_TOKEN`    | none    | Sent as `Authorization: Bearer`; the service's token lifts its hourly limit (10 files an hour per caller without). |
-| `PREVIEW_SLICER_MATERIAL` | `PLA`   | `PLA` or `PETG`: what a file is sliced in when its first part's filament is neither.                               |
+| Variable                  | Default | What it does                                                                                                                                                                                           |
+| ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PREVIEW_SLICER_URL`      | none    | The slicing service's base URL. Unset: files without their own figures show none; nothing else changes.                                                                                                |
+| `PREVIEW_SLICER_TOKEN`    | none    | Sent as `Authorization: Bearer`; the service's token lifts its hourly limit (10 files an hour per caller without), and without it every file is sliced on the service's fixed profiles, a project too. |
+| `PREVIEW_SLICER_MATERIAL` | `PLA`   | `PLA` or `PETG`: what a file is sliced in when its first part's filament is neither.                                                                                                                   |
 
 ## Feedback
 
