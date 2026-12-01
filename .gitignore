@@ -11,5 +11,6 @@ playwright-report/
 *.tsbuildinfo
 # Written by `next dev` (Next's agent rules); generated blocks in agent files are not committed (conventions: CLAUDE.md).
 AGENTS.md
-# Scratch of the agent workflows.
+# Scratch of the agent workflows, specs and plans: never committed.
 .superpowers/
+docs/superpowers/

@@ -10,7 +10,7 @@ decision-makers: Marcel Bruckner
 
 A workshop designs 3D models for its customers and iterates on them: each model goes through versions ("2 cm wider"). A customer should see the models made for them, in a large interactive 3D view on their phone, with the versions and their notes and any drawings, and say whether it fits. They should never see another customer's models, the models' source or anything else of the workshop's, and they should not get a button to download the file. They need no account: one secret link per customer, which the workshop can revoke or renew.
 
-The workshop uploads each version from a script (the 3MF, a preview image, the drawings) and manages its customers and their links from Claude and from a browser. The design is [`docs/superpowers/specs/2026-11-27-preview-design.md`](../superpowers/specs/2026-11-27-preview-design.md).
+The workshop uploads each version from a script (the 3MF, a preview image, the drawings) and manages its customers and their links from Claude and from a browser.
 
 ## Decision Drivers
 

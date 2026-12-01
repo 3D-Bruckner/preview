@@ -10,9 +10,8 @@ decision-makers: Marcel Bruckner
 
 v0.2 was one narrow phone column everywhere. Marcel works at a desktop: he adds customers, adds models to send to them and reads their
 feedback per model, and the customer's page hid the Rückmeldung card at the bottom right, showed the version twice and gave no sign
-that a part was focused. He also wanted to know whether a customer had looked at what he sent. The design is
-[`docs/superpowers/specs/2026-11-28-preview-v0.3-design.md`](../superpowers/specs/2026-11-28-preview-v0.3-design.md), agreed over four
-rounds on an Open Design mock.
+that a part was focused. He also wanted to know whether a customer had looked at what he sent. The design was
+agreed over four rounds on an Open Design mock.
 
 ## Decision Outcome
 

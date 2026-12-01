@@ -33,4 +33,4 @@ The whole picture is [`docs/architecture.md`](docs/architecture.md); the tools [
 - Logs (pino, `backend/log.ts`) never hold a token, a link token, a file's name or an email address.
 - Architectural decisions go to `docs/adr/NNNN-*.md` (MADR); a changed decision gets a new ADR that supersedes the old one.
 - Merge only when Marcel says so. The one exception: Dependabot's patch and minor bumps merge by themselves once CI's `check` is green (`.github/workflows/dependabot-automerge.yml`).
-- The design is `docs/superpowers/specs/2026-11-27-preview-design.md`; the plan is `docs/superpowers/plans/2026-11-27-preview-app.md`.
+- Specs and plans are working notes and are never committed; what lasts goes into `docs/adr/` or `docs/`.
