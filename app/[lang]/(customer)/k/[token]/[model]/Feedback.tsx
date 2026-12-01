@@ -73,7 +73,7 @@ export function Feedback({ token, modelId, versionNumber, sent }: { token: strin
           />
           <span className={ui.hint}>{filaments.length > 0 ? t.hintColours : t.hint}</span>
         </label>
-        <button type="submit" disabled={busy} className={`${ui.button} w-full`}>
+        <button type="submit" disabled={busy} className={`${ui.button} w-full sm:w-auto`}>
           {busy ? t.sending : t.send}
         </button>
         <Notice result={result} />

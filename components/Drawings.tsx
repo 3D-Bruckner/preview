@@ -22,7 +22,7 @@ export function Drawings({ drawings }: { drawings: readonly Drawing[] }) {
   const texts = drawings.some((d) => d.text);
   return (
     <>
-      <ul className={`grid gap-3 p-4 ${texts ? "sm:grid-cols-2" : "grid-cols-2"} md:grid-cols-3`}>
+      <ul className={`grid gap-3 p-4 ${texts ? "sm:grid-cols-2" : "grid-cols-2"} md:grid-cols-3 xl:grid-cols-4`}>
         {drawings.map((d, i) => (
           <li key={d.url} className={d.kind === "pdf" ? "col-span-full" : ""}>
             {d.kind === "pdf" ? (

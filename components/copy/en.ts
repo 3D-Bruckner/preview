@@ -446,6 +446,9 @@ export const en = {
     drawings: "Drawings",
     drawing: (n: number) => `Drawing ${n}`,
     pdf: (n: number) => `Drawing ${n} (PDF)`,
+    more: "Show more",
+    less: "Show less",
+    toFeedback: "Give feedback",
     tabs: { label: "View", model: "3D model" },
     lightbox: {
       open: (n: number) => `Enlarge drawing ${n}`,

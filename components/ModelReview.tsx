@@ -13,9 +13,9 @@ import { WishesProvider } from "@/components/Wishes";
 const NONE: ReadonlySet<string> = new Set();
 
 /**
- * A model page's review: the 3D view large, with Maße and Druck side by side under it, and the drawings in a tab of their own (ReviewTabs); beside it, from
- * 1024 px, a side panel that stays in sight: Teile & Farben, then `children` (the Rückmeldung card). Below 1024 px it all stacks. The one
- * place that holds what the visitor picked: the parts shown alone (several at once), the one under the pointer, the shown size, and a
+ * A model page's review: the 3D view large, with Maße and Druck side by side under it and, from 1024 px, the parts beside it; the drawings
+ * in a tab of their own (ReviewTabs); under both, whichever is shown, `children` (the Rückmeldung card). Below 1024 px it all stacks. The
+ * one place that holds what the visitor picked: the parts shown alone (several at once), the one under the pointer, the shown size, and a
  * filament per part (the view shows it; `children` read it through useWishes, the Rückmeldung card to send it).
  */
 export function ModelReview({
@@ -71,7 +71,7 @@ export function ModelReview({
   // What is shown alone, in the list's order: "Box + Deckel", or "4 Teile" past three.
   const shown = facts.parts.filter((p) => focused.has(p.key)).map((p) => labels.get(p.key) ?? p.key);
   const scope = shown.length === 0 ? null : shown.length <= 3 ? shown.join(" + ") : t.focusBar.several(shown.length);
-  const view = (
+  const stage = (
     <div className="grid min-w-0 grid-cols-1 gap-4">
       <ModelViewer
         key={src}
@@ -93,28 +93,35 @@ export function ModelReview({
       </div>
     </div>
   );
+  // The parts stand beside the view they act on, from its top edge; they stay in sight while Maße and Druck scroll.
+  const view =
+    facts.parts.length > 0 ? (
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5">
+        {stage}
+        <aside className="min-w-0 lg:sticky lg:top-4">
+          <PartsList
+            facts={facts}
+            labels={labels}
+            focused={focused}
+            onFocus={(key) =>
+              setFocused((f) => {
+                const next = new Set(f);
+                if (!next.delete(key)) next.add(key);
+                return next;
+              })
+            }
+            onHover={setHovered}
+          />
+        </aside>
+      </div>
+    ) : (
+      stage
+    );
   return (
     <WishesProvider value={wishes}>
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 gap-5">
         {drawings ? <ReviewTabs model={view} drawings={drawings} count={drawingCount} /> : view}
-        <aside className="grid min-w-0 grid-cols-1 gap-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:self-start">
-          {facts.parts.length > 0 && (
-            <PartsList
-              facts={facts}
-              labels={labels}
-              focused={focused}
-              onFocus={(key) =>
-                setFocused((f) => {
-                  const next = new Set(f);
-                  if (!next.delete(key)) next.add(key);
-                  return next;
-                })
-              }
-              onHover={setHovered}
-            />
-          )}
-          {children}
-        </aside>
+        {children}
       </div>
     </WishesProvider>
   );
