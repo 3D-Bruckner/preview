@@ -21,7 +21,7 @@ async function open(page: Page, files: [string, string][]) {
     return join(dir, name);
   });
   await version(m, { drawings });
-  await page.goto(`/k/${c.link}/${m.id}`);
+  await page.goto(`/k/${c.link}/${m.id}?view=drawings`);
   await page.waitForLoadState("networkidle");
 }
 const PDF = "%PDF-1.4\n%%EOF\n";

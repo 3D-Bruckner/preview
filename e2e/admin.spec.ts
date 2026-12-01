@@ -32,7 +32,7 @@ test("create a customer, copy its link, add a model with its first 3MF, upload a
   await expect(page.getByText("Stammkundin")).toBeVisible();
 
   // The link is shown in full and the copy button puts it on the clipboard and says so.
-  const link = page.getByRole("textbox", { name: "Link" });
+  const link = page.getByRole("textbox", { name: "Link", exact: true });
   const first = await link.inputValue();
   expect(first).toMatch(/^http:\/\/localhost:3310\/k\/[A-Za-z0-9_-]{32}$/);
   await page.getByRole("button", { name: "Link kopieren" }).click();

@@ -4,6 +4,8 @@ import { figuresOf, type VersionFigures } from "./figures";
 import { notFound, ok, type Outcome } from "next-app-kit/outcome";
 import type { Runtime } from "./runtime";
 
+export type Drawing = { id: string; kind: "png" | "svg" | "pdf"; text: string | null };
+
 export type Version = {
   id: string;
   modelId: string;
@@ -12,7 +14,8 @@ export type Version = {
   createdAt: string;
   /** How many parts its 3MF has; null until its facts are read. */
   parts: number | null;
-  drawings: { id: string; kind: "png" | "svg" | "pdf" }[];
+  /** In the operator's order; `text` is Markdown. */
+  drawings: Drawing[];
   /** When the customer last viewed it (backend/views.ts); null: never. */
   seenAt: string | null;
 } & VersionFigures;
@@ -32,7 +35,7 @@ export function listVersions(rt: Runtime, modelId: string): Outcome<Version[]> {
       note: v.note,
       createdAt: v.created_at,
       parts: factsOf(v)?.parts.length ?? null,
-      drawings: drawings.filter((d) => d.version_id === v.id).map((d) => ({ id: d.id, kind: d.kind })),
+      drawings: drawings.filter((d) => d.version_id === v.id).map((d) => ({ id: d.id, kind: d.kind, text: d.text })),
       seenAt: seen.get(v.id) ?? null,
       ...figuresOf(rt, v, jobs.get(v.id)),
     })),

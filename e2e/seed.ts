@@ -3,12 +3,13 @@
 import { join } from "node:path";
 import { signInSettings } from "../backend/accounts";
 import { loadConfig } from "../backend/config";
+import { updateDrawings } from "../backend/drawings";
 import { createCustomer, type Customer, type Language } from "../backend/customers";
 import { sendFeedback } from "../backend/feedback";
 import { createFilament, deleteFilament, listFilaments, type Filament } from "../backend/filaments";
 import { addVersion } from "../backend/files";
 import { log } from "../backend/log";
-import { createModel, type Model } from "../backend/models";
+import { createModel, updateModel, type Model } from "../backend/models";
 import type { Outcome } from "next-app-kit/outcome";
 import { openRuntime, type Runtime } from "../backend/runtime";
 import type { Version } from "../backend/versions";
@@ -64,4 +65,13 @@ export function clearFilaments(): void {
 /** A customer's comment on a version, sent as their page sends it. */
 export async function feedback(c: Customer, m: Model, versionNumber: number, comment: string): Promise<void> {
   value(await sendFeedback(runtime(), c.link!, { modelId: m.id, versionNumber, comment, wishes: [] }));
+}
+
+/** What the operator wrote to a version's drawings, in their order. */
+export function drawingTexts(v: Version, texts: string[]): void {
+  value(updateDrawings(runtime(), v.id, { texts: texts.map((text, i) => ({ id: v.drawings[i]!.id, text })) }));
+}
+
+export function describeModel(m: Model, description: string): void {
+  value(updateModel(runtime(), m.id, { description }));
 }

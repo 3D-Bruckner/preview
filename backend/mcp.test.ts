@@ -398,6 +398,11 @@ describe("add_version", () => {
     expect(v).toMatchObject({ number: 1, note: "Neu" });
     expect(said(v)).toContain(`${BASE}/k/`);
     expect(rt.store.drawingsOfVersions([v.id])).toHaveLength(1);
+    expect(said(v)).toMatch(/update_drawings/);
+    const id = rt.store.drawingsOfVersions([v.id])[0]!.id;
+    const changed = await tool<{ drawings: unknown[] }>("update_drawings", { version_id: v.id, order: [id], texts: [{ id, text: "**Seite**" }] }, me);
+    expect(changed.drawings).toEqual([{ id, kind: "png", text: "**Seite**" }]);
+    expect(await refusal("update_drawings", { version_id: v.id, order: ["nope"] }, me)).toMatch(/no drawing nope/);
     expect(readFileSync(join(rt.config.dataDir, "files", modelId, v.id, "model.3mf")).equals(bytes("ramp.3mf"))).toBe(true);
     expect(waiting()).toEqual([]);
     expect(await refusal("add_version", { modelId, threemf, preview }, me)).toMatch(/no upload/);
@@ -438,6 +443,7 @@ it("every route handler under app/api has a tool, or a reason why not", () => {
       theme: { noTool: "a switch of the page, kept in the browser's cookie" },
       "models/[id]/versions": { tool: "add_version" },
       "versions/[id]/3mf": { tool: "download_version" },
+      "versions/[id]/drawings/[drawing]": { noTool: "the web app's own picture of a drawing" },
       "versions/[id]/preview": { noTool: "the web app's own picture of a version" },
     },
     ctx.tools,

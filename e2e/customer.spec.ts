@@ -123,6 +123,8 @@ test("a model's page shows the newest version, the versions with their notes and
   await expect(versions.nth(1)).toContainText("Erster Entwurf");
 
   // The drawings: the PNG and the SVG as pictures, the PDF the one link, opened by the browser's own viewer.
+  const tab = page.getByRole("tab", { name: "Zeichnungen 3" });
+  await tab.click();
   const drawings = page.getByRole("region", { name: "Zeichnungen" });
   for (const name of ["Zeichnung 1", "Zeichnung 2"]) {
     const img = drawings.getByRole("img", { name });
@@ -151,6 +153,7 @@ test("the files are the customer's own, shown inline, sandboxed, private and not
   await page.goto(`/k/${a.link}`);
   await page.getByRole("link", { name: /Rampe/ }).click();
   const threemf = (await page.getByRole("img", { name: "3D-Ansicht von Rampe" }).getAttribute("data-threemf"))!;
+  await page.getByRole("tab", { name: "Zeichnungen 3" }).click();
   const svg = (await page.getByRole("img", { name: "Zeichnung 2" }).getAttribute("src"))!;
   const pdf = (await page.getByRole("link", { name: "Zeichnung 3 (PDF)" }).getAttribute("href"))!;
   // Every file is sandboxed but a PDF, which Chromium's PDF viewer wouldn't open sandboxed; none may be framed.

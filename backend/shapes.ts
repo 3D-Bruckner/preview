@@ -1,6 +1,7 @@
 // What REST and MCP answer and take alike: customers, models, versions, filaments, feedback and API tokens. Written once here, so /api/v1 (rest.ts) and /mcp
 // (mcp.ts) can't drift apart.
 import * as z from "zod";
+import { DRAWING_TEXT_MAX } from "./drawings";
 import { getCustomer, type Customer } from "./customers";
 import type { Feedback } from "./feedback";
 import { FILAMENT_MATERIAL_MAX, FILAMENT_NAME_MAX, type Filament } from "./filaments";
@@ -61,7 +62,7 @@ export const customerSchema = z.object({
 export const modelInputSchema = z.object({
   customerId: ID.describe("The customer the model is for (list_customers)."),
   title: z.string().trim().min(1).max(160).describe("What the customer sees as the model's name."),
-  description: z.string().max(4000).optional().describe("A line or two the customer sees under the title."),
+  description: z.string().max(4000).optional().describe("What the customer sees under the title, as Markdown (no HTML or images)."),
   category: z
     .string()
     .max(CATEGORY_MAX)
@@ -99,6 +100,25 @@ export const figuresSchema = z.object({
   filaments: z.array(z.object({ slot: z.number().int(), type: z.string().nullable(), color: z.string().nullable().describe("#rrggbb"), grams: z.number() })),
 });
 
+export const drawingSchema = z.object({
+  id: ID,
+  kind: z.enum(["png", "svg", "pdf"]),
+  text: z.string().nullable().describe("What the customer reads to it (Markdown); null: nothing."),
+});
+
+export const drawingsPatchSchema = z.object({
+  order: z.array(z.string().min(1)).optional().describe("Drawing ids, the first shown first; those left out follow as they were."),
+  texts: z
+    .array(
+      z.object({
+        id: z.string().min(1).describe("The drawing's id (list_versions)."),
+        text: z.string().max(DRAWING_TEXT_MAX).describe("What the customer reads to it, as Markdown (no HTML or images); empty clears it."),
+      }),
+    )
+    .optional()
+    .describe("The texts to change; the other drawings keep theirs."),
+});
+
 export const versionSchema = z.object({
   id: ID,
   model_id: ID,
@@ -106,7 +126,7 @@ export const versionSchema = z.object({
   note: z.string().nullable(),
   created_at: z.string(),
   parts: z.number().int().nullable().describe("How many parts its 3MF has; null until its 3MF has been read (reread_facts)."),
-  drawings: z.array(z.object({ id: ID, kind: z.enum(["png", "svg", "pdf"]) })),
+  drawings: z.array(drawingSchema),
   figures: figuresSchema.nullable().describe("What printing the whole model takes; null while there are none (see slicing)."),
   slicing: z
     .enum(["pending", "failed"])

@@ -46,6 +46,7 @@ export interface DrawingsTable {
   file: string;
   kind: "png" | "svg" | "pdf";
   position: number;
+  text: string | null;
 }
 
 export interface SliceJobsTable {

@@ -14,6 +14,7 @@ export function versionQueries({ q, all, run }: Exec) {
     deleteVersion: (id: string) => void run(q.deleteFrom("versions").where("id", "=", id)),
     drawing: (versionId: string, id: string): DrawingRow | undefined =>
       all(q.selectFrom("drawings").selectAll().where("version_id", "=", versionId).where("id", "=", id))[0],
+    updateDrawing: (id: string, set: Partial<Pick<DrawingRow, "text" | "position">>) => void run(q.updateTable("drawings").set(set).where("id", "=", id)),
     /** A model's versions, newest (highest number) first. */
     versionsOfModel: (modelId: string): VersionRow[] => all(q.selectFrom("versions").selectAll().where("model_id", "=", modelId).orderBy("number", "desc")),
     /** Records that the customer viewed this version now (only the last time is kept). */

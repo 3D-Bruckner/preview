@@ -6,13 +6,14 @@ import { Dimensions } from "@/components/Dimensions";
 import { ModelViewer } from "@/components/ModelViewer";
 import { PartsList, usePartLabels } from "@/components/PartsList";
 import { PrintFigures } from "@/components/PrintFigures";
+import { ReviewTabs } from "@/components/ReviewTabs";
 import type { Size } from "@/components/viewer/scene";
 import { WishesProvider } from "@/components/Wishes";
 
 const NONE: ReadonlySet<string> = new Set();
 
 /**
- * A model page's review: the 3D view large, with Maße and Druck side by side under it and then `below` (the drawings); beside it, from
+ * A model page's review: the 3D view large, with Maße and Druck side by side under it, and the drawings in a tab of their own (ReviewTabs); beside it, from
  * 1024 px, a side panel that stays in sight: Teile & Farben, then `children` (the Rückmeldung card). Below 1024 px it all stacks. The one
  * place that holds what the visitor picked: the parts shown alone (several at once), the one under the pointer, the shown size, and a
  * filament per part (the view shows it; `children` read it through useWishes, the Rückmeldung card to send it).
@@ -23,7 +24,8 @@ export function ModelReview({
   facts,
   figures = null,
   printPending = false,
-  below,
+  drawings,
+  drawingCount = 0,
   filaments = [],
   children,
 }: {
@@ -33,8 +35,9 @@ export function ModelReview({
   /** The Druck card's figures (beside Maße), and whether the slicer is still working them out. */
   figures?: NamedFigures | null;
   printPending?: boolean;
-  /** Under Maße and Druck: the drawings. */
-  below?: ReactNode;
+  /** The drawings, in a tab beside the 3D model (none: no tabs), and how many. */
+  drawings?: ReactNode;
+  drawingCount?: number;
   /** The operator's filaments on offer: a picker per part when there are any. */
   filaments?: readonly CustomerFilament[];
   children: ReactNode;
@@ -68,30 +71,33 @@ export function ModelReview({
   // What is shown alone, in the list's order: "Box + Deckel", or "4 Teile" past three.
   const shown = facts.parts.filter((p) => focused.has(p.key)).map((p) => labels.get(p.key) ?? p.key);
   const scope = shown.length === 0 ? null : shown.length <= 3 ? shown.join(" + ") : t.focusBar.several(shown.length);
+  const view = (
+    <div className="grid min-w-0 grid-cols-1 gap-4">
+      <ModelViewer
+        key={src}
+        src={src}
+        label={label}
+        facts={facts}
+        focused={focused}
+        hovered={hovered}
+        colours={colours}
+        size={size}
+        onSize={setSize}
+        onVolumes={setVolumes}
+        focusLabel={scope}
+        onWhole={() => setFocused(NONE)}
+      />
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <Dimensions size={size} scope={scope} plates={platesShown(facts, focused)} />
+        <PrintFigures figures={figures} pending={printPending} facts={facts} volumes={volumes} />
+      </div>
+    </div>
+  );
   return (
     <WishesProvider value={wishes}>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="grid min-w-0 grid-cols-1 gap-4">
-          <ModelViewer
-            key={src}
-            src={src}
-            label={label}
-            facts={facts}
-            focused={focused}
-            hovered={hovered}
-            colours={colours}
-            size={size}
-            onSize={setSize}
-            onVolumes={setVolumes}
-            focusLabel={scope}
-            onWhole={() => setFocused(NONE)}
-          />
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            <Dimensions size={size} scope={scope} plates={platesShown(facts, focused)} />
-            <PrintFigures figures={figures} pending={printPending} facts={facts} volumes={volumes} />
-          </div>
-        </div>
-        <aside className="grid min-w-0 grid-cols-1 gap-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+        {drawings ? <ReviewTabs model={view} drawings={drawings} count={drawingCount} /> : view}
+        <aside className="grid min-w-0 grid-cols-1 gap-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:self-start">
           {facts.parts.length > 0 && (
             <PartsList
               facts={facts}
@@ -109,8 +115,6 @@ export function ModelReview({
           )}
           {children}
         </aside>
-        {/* After the side panel on a phone, under Maße and Druck on a desktop. */}
-        {below && <div className="min-w-0 lg:col-start-1">{below}</div>}
       </div>
     </WishesProvider>
   );

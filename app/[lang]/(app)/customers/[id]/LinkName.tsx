@@ -15,8 +15,10 @@ export function LinkName({ customerId, base, name, onSaved }: { customerId: stri
   const [result, save, pending] = useActionState(async (prev: Result | null, fd: FormData) => {
     const r = await nameCustomerLink(prev, fd);
     if (r.ok) {
-      setOpen(false);
-      onSaved(r);
+      startTransition(() => {
+        setOpen(false);
+        onSaved(r);
+      });
       return null;
     }
     return r;

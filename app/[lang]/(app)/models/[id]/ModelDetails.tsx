@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { startTransition, useActionState, useState, useTransition } from "react";
 import { CategoryField } from "@/components/CategoryField";
 import { useCopy } from "@/components/CopyProvider";
 import { ConfirmDialog, Dialog } from "@/components/Dialog";
@@ -28,7 +28,8 @@ export function EditModel({
   const [removing, start] = useTransition();
   const [result, submit, pending] = useActionState(async (prev: Result | null, fd: FormData) => {
     const r = await saveModel(prev, fd);
-    if (r.ok) setOpen(false);
+    // Together with the refreshed page, so the dialog opens on what is stored (as in ModelOrder).
+    if (r.ok) startTransition(() => setOpen(false));
     return r;
   }, null);
   return (

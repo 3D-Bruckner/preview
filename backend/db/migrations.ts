@@ -149,4 +149,9 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // What the operator wrote to a drawing (Markdown); null: nothing.
+    name: "drawing_texts",
+    sql: `alter table drawings add column text text;`,
+  },
 ];

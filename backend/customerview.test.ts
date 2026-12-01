@@ -82,7 +82,7 @@ describe("customerModel", () => {
       createdAt: v2.createdAt,
       threemfUrl: `${files(a.link!, v2.id)}/model.3mf`,
       previewUrl: `${files(a.link!, v2.id)}/preview.png`,
-      drawings: [{ url: `${files(a.link!, v2.id)}/${v2.drawings[0]!.id}.png`, kind: "png" }],
+      drawings: [{ url: `${files(a.link!, v2.id)}/${v2.drawings[0]!.id}.png`, kind: "png", text: null }],
     });
     expect(m.versions[1]!.drawings).toEqual([]);
   });

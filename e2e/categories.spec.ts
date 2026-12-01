@@ -128,6 +128,9 @@ test("the operator drags a model to its place, and Abbrechen forgets it", async 
     await dialog.getByRole("button", { name: button }).click();
     await expect(dialog).toBeHidden();
   }
+  // Opened again at once, it starts from what was just saved.
+  await page.getByRole("button", { name: "Reihenfolge ändern" }).click();
+  await expect(rows.first()).toContainText("Topf");
   await page.goto(`/k/${c.link}`);
   await expect(tiles(page)).toHaveText(["Topf", "Zange", "Haken", "Apfelschale"]);
 });

@@ -27,6 +27,7 @@ import {
   revokeLink,
   setLinkName,
   updateCustomer,
+  updateDrawings,
   updateModel,
   type Language,
   type Outcome,
@@ -157,6 +158,16 @@ export async function saveModelOrder(customerId: string, ids: string[]): Promise
   const t = await words();
   if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
   const out = orderModels(runtime(), customerId, ids);
+  if (!out.ok) return refused(t, out, t.admin.refused.other);
+  refresh();
+  return { ok: true };
+}
+
+/** A version's drawings as the editor left them (DrawingsEditor): all of them in their order, each with its text. */
+export async function saveDrawings(versionId: string, drawings: { id: string; text: string }[]): Promise<Result> {
+  const t = await words();
+  if (!(await actionPerson())) return { ok: false, error: t.common.signedOut };
+  const out = updateDrawings(runtime(), versionId, { order: drawings.map((d) => d.id), texts: drawings });
   if (!out.ok) return refused(t, out, t.admin.refused.other);
   refresh();
   return { ok: true };
